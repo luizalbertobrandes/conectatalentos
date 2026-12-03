@@ -1,0 +1,838 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>EventEdu - Estruturação de Eventos & Roteiros</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Font Awesome para Ícones -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    },
+                    colors: {
+                        brand: {
+                            50: '#eff6ff',
+                            100: '#dbeafe',
+                            500: '#3b82f6',
+                            600: '#2563eb',
+                            700: '#1d4ed8',
+                            900: '#1e3a8a',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+</head>
+<body class="bg-slate-50 text-slate-800 font-sans antialiased min-h-screen flex flex-col">
+
+    <!-- Barra de Navegação Superior -->
+    <header class="bg-white border-b border-slate-200 sticky top-0 z-30 shadow-sm">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+            <div class="flex items-center gap-3">
+                <div class="bg-brand-600 text-white p-2.5 rounded-xl shadow-sm">
+                    <i class="fa-solid fa-calendar-check text-lg"></i>
+                </div>
+                <div>
+                    <h1 class="text-lg sm:text-xl font-bold text-slate-900 leading-tight">EventEdu</h1>
+                    <p class="text-xs text-slate-500 hidden sm:block">Estruturação de Eventos & Roteiros</p>
+                </div>
+            </div>
+
+            <div class="flex items-center gap-2 sm:gap-3">
+                <!-- Botão de Configuração Google Sheets -->
+                <button onclick="openSheetsModal()" id="btnSheetsStatus" class="flex items-center gap-2 px-3 py-2 rounded-xl text-xs sm:text-sm font-medium border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 transition">
+                    <span id="statusDot" class="w-2.5 h-2.5 rounded-full bg-amber-500"></span>
+                    <i class="fa-solid fa-table text-emerald-600"></i>
+                    <span class="hidden md:inline">Google Sheets</span>
+                </button>
+
+                <!-- Botão Salvar / Enviar -->
+                <button onclick="saveAndSyncEvent()" id="btnSync" class="flex items-center gap-2 px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-brand-600 hover:bg-brand-700 text-white shadow-sm transition active:scale-95">
+                    <i class="fa-solid fa-cloud-arrow-up"></i>
+                    <span>Salvar & Sincronizar</span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Notificação Toast Customizada (Substitui alert()) -->
+    <div id="toastContainer" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
+
+    <!-- Conteúdo Principal -->
+    <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
+        
+        <!-- Abas de Navegação -->
+        <div class="flex flex-wrap gap-2 mb-6 border-b border-slate-200 pb-3">
+            <button onclick="switchTab('editor')" id="tab-editor" class="px-4 py-2.5 rounded-xl text-sm font-semibold bg-brand-600 text-white shadow-sm transition flex items-center gap-2">
+                <i class="fa-solid fa-pen-to-square"></i> Estruturar Evento
+            </button>
+            <button onclick="switchTab('saved')" id="tab-saved" class="px-4 py-2.5 rounded-xl text-sm font-medium bg-white text-slate-600 hover:bg-slate-100 border border-slate-200 transition flex items-center gap-2">
+                <i class="fa-solid fa-folder-open"></i> Eventos Salvos <span id="savedCountBadge" class="bg-slate-200 text-slate-700 text-xs px-2 py-0.5 rounded-full">0</span>
+            </button>
+        </div>
+
+        <!-- ABA 1: EDITOR DO EVENTO -->
+        <div id="view-editor" class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+            
+            <!-- Coluna Esquerda: Dados Gerais, Alunos, Roteiro e Alimentação (7 colunas no desktop) -->
+            <div class="lg:col-span-7 space-y-6">
+                
+                <!-- Card 1: Informações Básicas e Horários -->
+                <section class="bg-white p-5 sm:p-6 rounded-2xl shadow-sm border border-slate-200">
+                    <div class="flex items-center justify-between mb-4">
+                        <h2 class="text-base sm:text-lg font-bold text-slate-900 flex items-center gap-2">
+                            <i class="fa-solid fa-circle-info text-brand-600"></i> Informações Gerais e Horários
+                        </h2>
+                        <button onclick="resetForm()" class="text-xs text-slate-500 hover:text-rose-600 font-medium transition">
+                            <i class="fa-solid fa-rotate-left mr-1"></i>Limpar Tudo
+                        </button>
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <div class="sm:col-span-2">
+                            <label class="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1">Nome do Evento / Passeio *</label>
+                            <input type="text" id="eventName" placeholder="Ex: Visita Técnica ao Museu de Ciências" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-brand-500 focus:border-brand-500 outline-none text-sm transition">
+                        </div>
+
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1">Data do Evento *</label>
+                            <input type="date" id="eventDate" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-brand-500 focus:border-brand-500 outline-none text-sm transition">
+                        </div>
+
+                        <div class="grid grid-cols-2 gap-2">
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1">Saída *</label>
+                                <input type="time" id="departureTime" value="08:00" onchange="generate30MinSlots()" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-brand-500 focus:border-brand-500 outline-none text-sm transition">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1">Volta *</label>
+                                <input type="time" id="returnTime" value="17:00" onchange="generate30MinSlots()" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-brand-500 focus:border-brand-500 outline-none text-sm transition">
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- Card 2: Identificação dos Alunos -->
+                <section class="bg-white p-5 sm:p-6 rounded-2xl shadow-sm border border-slate-200">
+                    <div class="flex items-center justify-between mb-4">
+                        <h2 class="text-base sm:text-lg font-bold text-slate-900 flex items-center gap-2">
+                            <i class="fa-solid fa-user-graduate text-brand-600"></i> Identificação dos Alunos
+                        </h2>
+                        <span id="studentCounter" class="text-xs font-semibold bg-brand-50 text-brand-700 px-2.5 py-1 rounded-lg">0 alunos</span>
+                    </div>
+
+                    <!-- Formulário rápido de adição de aluno -->
+                    <div class="grid grid-cols-1 sm:grid-cols-12 gap-2 mb-4 bg-slate-50 p-3 rounded-xl border border-slate-200">
+                        <div class="sm:col-span-5">
+                            <input type="text" id="studentNameInput" placeholder="Nome completo do aluno" class="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm focus:ring-2 focus:ring-brand-500 outline-none">
+                        </div>
+                        <div class="sm:col-span-3">
+                            <input type="text" id="studentIdInput" placeholder="Matrícula / RA" class="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm focus:ring-2 focus:ring-brand-500 outline-none">
+                        </div>
+                        <div class="sm:col-span-2">
+                            <input type="text" id="studentClassInput" placeholder="Turma" class="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm focus:ring-2 focus:ring-brand-500 outline-none">
+                        </div>
+                        <div class="sm:col-span-2">
+                            <button type="button" onclick="addStudent()" class="w-full h-full py-2 px-3 bg-brand-600 hover:bg-brand-700 text-white rounded-lg text-sm font-semibold transition flex items-center justify-center gap-1">
+                                <i class="fa-solid fa-plus"></i> Add
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Lista de Alunos Adicionados -->
+                    <div id="studentsList" class="space-y-2 max-h-56 overflow-y-auto pr-1">
+                        <!-- Preenchido via JS -->
+                    </div>
+                </section>
+
+                <!-- Card 3: Roteiro, Google Maps e Alimentação -->
+                <section class="bg-white p-5 sm:p-6 rounded-2xl shadow-sm border border-slate-200 space-y-4">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <h2 class="text-base sm:text-lg font-bold text-slate-900 flex items-center gap-2">
+                            <i class="fa-solid fa-map-location-dot text-brand-600"></i> Roteiro, Mapa & Alimentação
+                        </h2>
+                        <a id="externalMapsLink" href="https://www.google.com/maps" target="_blank" rel="noopener noreferrer" class="text-xs font-semibold text-brand-600 hover:text-brand-700 bg-brand-50 hover:bg-brand-100 px-3 py-1.5 rounded-lg transition flex items-center gap-1.5">
+                            <i class="fa-solid fa-up-right-from-square"></i> Abrir Rota no Google Maps
+                        </a>
+                    </div>
+
+                    <!-- Integração Interativa com Google Maps -->
+                    <div class="bg-slate-50 p-3.5 rounded-xl border border-slate-200 space-y-3">
+                        <div class="grid grid-cols-1 sm:grid-cols-12 gap-2">
+                            <div class="sm:col-span-5">
+                                <label class="block text-[11px] font-semibold text-slate-600 uppercase mb-1">Ponto de Partida (Origem)</label>
+                                <input type="text" id="mapOrigin" placeholder="Ex: Escola Central, Canoinhas - SC" class="w-full px-3 py-2 rounded-lg border border-slate-300 text-xs sm:text-sm focus:ring-2 focus:ring-brand-500 outline-none bg-white">
+                            </div>
+                            <div class="sm:col-span-5">
+                                <label class="block text-[11px] font-semibold text-slate-600 uppercase mb-1">Destino Principal / Parada</label>
+                                <input type="text" id="mapDestination" placeholder="Ex: Museu Histórico, Curitiba - PR" class="w-full px-3 py-2 rounded-lg border border-slate-300 text-xs sm:text-sm focus:ring-2 focus:ring-brand-500 outline-none bg-white">
+                            </div>
+                            <div class="sm:col-span-2 flex items-end">
+                                <button type="button" onclick="updateGoogleMap()" class="w-full py-2 px-3 bg-brand-600 hover:bg-brand-700 text-white rounded-lg text-xs sm:text-sm font-semibold transition flex items-center justify-center gap-1.5 shadow-2xs">
+                                    <i class="fa-solid fa-route"></i> Traçar
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- Mapa Embutido Responsivo -->
+                        <div class="relative w-full h-56 sm:h-64 rounded-xl overflow-hidden border border-slate-300 bg-slate-200">
+                            <iframe 
+                                id="googleMapFrame"
+                                class="w-full h-full border-0"
+                                loading="lazy"
+                                referrerpolicy="no-referrer-when-downgrade"
+                                src="https://maps.google.com/maps?q=Canoinhas,+SC&t=&z=13&ie=UTF8&iwloc=&output=embed">
+                            </iframe>
+                        </div>
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1">Roteiro Geral / Detalhes das Paradas</label>
+                        <textarea id="eventItinerary" rows="3" placeholder="Descreva o trajeto, pontos de embarque, locais visitados e pontos de encontro..." class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-brand-500 focus:border-brand-500 outline-none text-sm transition"></textarea>
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1">Plano de Alimentação & Restrições</label>
+                        <textarea id="eventFood" rows="3" placeholder="Ex: Lanche da manhã (09:30), Almoço no refeitório local (12:30). Observações de alergias..." class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-brand-500 focus:border-brand-500 outline-none text-sm transition"></textarea>
+                    </div>
+                </section>
+            </div>
+
+            <!-- Coluna Direita: Cronograma Estruturado a cada 30 Minutos (5 colunas no desktop) -->
+            <div class="lg:col-span-5">
+                <section class="bg-white p-5 sm:p-6 rounded-2xl shadow-sm border border-slate-200 sticky top-20">
+                    <div class="flex flex-wrap items-center justify-between gap-2 mb-4 pb-3 border-b border-slate-100">
+                        <div>
+                            <h2 class="text-base sm:text-lg font-bold text-slate-900 flex items-center gap-2">
+                                <i class="fa-solid fa-clock text-brand-600"></i> Cronograma (30 em 30 min)
+                            </h2>
+                            <p class="text-xs text-slate-500 mt-0.5">Gerado automaticamente entre Saída e Volta</p>
+                        </div>
+                        <button type="button" onclick="generate30MinSlots(true)" class="px-3 py-1.5 bg-brand-50 hover:bg-brand-100 text-brand-700 rounded-lg text-xs font-semibold transition flex items-center gap-1.5">
+                            <i class="fa-solid fa-arrows-rotate"></i> Atualizar Blocos
+                        </button>
+                    </div>
+
+                    <!-- Lista de Intervalos de 30 Minutos -->
+                    <div id="timelineContainer" class="space-y-3 max-h-[65vh] overflow-y-auto pr-1">
+                        <!-- Preenchido via JS -->
+                    </div>
+                </section>
+            </div>
+        </div>
+
+        <!-- ABA 2: EVENTOS SALVOS -->
+        <div id="view-saved" class="hidden space-y-4">
+            <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-200">
+                <div class="flex items-center justify-between mb-6">
+                    <div>
+                        <h2 class="text-lg font-bold text-slate-900">Histórico de Eventos Estruturados</h2>
+                        <p class="text-xs text-slate-500">Eventos armazenados localmente e prontos para reenvio ao Google Sheets.</p>
+                    </div>
+                </div>
+                <div id="savedEventsGrid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                    <!-- Preenchido via JS -->
+                </div>
+            </div>
+        </div>
+
+    </main>
+
+    <!-- MODAL DE CONFIGURAÇÃO DO GOOGLE SHEETS -->
+    <div id="sheetsModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-2xl w-full max-h-[90vh] flex flex-col shadow-2xl overflow-hidden">
+            <div class="px-6 py-4 bg-slate-900 text-white flex items-center justify-between">
+                <div class="flex items-center gap-2.5">
+                    <i class="fa-solid fa-table text-emerald-400 text-lg"></i>
+                    <h3 class="font-bold text-base sm:text-lg">Conexão com Google Sheets</h3>
+                </div>
+                <button onclick="closeSheetsModal()" class="text-slate-400 hover:text-white p-1">
+                    <i class="fa-solid fa-xmark text-xl"></i>
+                </button>
+            </div>
+
+            <div class="p-6 overflow-y-auto space-y-5 text-sm text-slate-700">
+                <div>
+                    <label class="block text-xs font-bold text-slate-800 uppercase tracking-wider mb-1.5">URL do Web App (Google Apps Script)</label>
+                    <input type="url" id="sheetsWebhookUrl" placeholder="https://script.google.com/macros/s/SEU_CODIGO/exec" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-emerald-500 outline-none text-sm font-mono">
+                    <p class="text-xs text-slate-500 mt-1">Cole aqui a URL gerada ao implantar o script na sua planilha Google.</p>
+                </div>
+
+                <div class="bg-emerald-50 border border-emerald-200 rounded-xl p-4 space-y-2">
+                    <h4 class="font-bold text-emerald-900 flex items-center gap-1.5">
+                        <i class="fa-solid fa-circle-question"></i> Como conectar sua planilha em 3 passos:
+                    </h4>
+                    <ol class="list-decimal list-inside text-xs text-emerald-800 space-y-1.5 leading-relaxed">
+                        <li>Crie uma nova planilha no <strong>Google Sheets</strong> e acesse o menu <strong>Extensões &gt; Apps Script</strong>.</li>
+                        <li>Apague o código existente, cole o código abaixo e clique em <strong>Salvar</strong>.</li>
+                        <li>Clique em <strong>Implantar &gt; Nova implantação</strong>, escolha o tipo <strong>App da Web</strong>, em <em>"Quem pode acessar"</em> selecione <strong>Qualquer pessoa</strong> e copie a URL gerada.</li>
+                    </ol>
+                </div>
+
+                <div>
+                    <div class="flex items-center justify-between mb-1.5">
+                        <span class="text-xs font-bold text-slate-700 uppercase">Código Google Apps Script (Copie e Cole):</span>
+                        <button onclick="copyAppsScript()" class="text-xs bg-slate-800 hover:bg-slate-700 text-white px-2.5 py-1 rounded-lg font-medium transition">
+                            <i class="fa-regular fa-copy mr-1"></i>Copiar Código
+                        </button>
+                    </div>
+                    <pre id="appsScriptCode" class="bg-slate-900 text-emerald-300 p-3.5 rounded-xl text-xs font-mono overflow-x-auto select-all leading-relaxed">function doPost(e) {
+  try {
+    var sheet = SpreadsheetApp.getActiveSpreadsheet().getActiveSheet();
+    var data = JSON.parse(e.postData.contents);
+    
+    // Cria cabeçalho automaticamente se a planilha estiver vazia
+    if (sheet.getLastRow() === 0) {
+      sheet.appendRow([
+        "Data Registro", "Nome do Evento", "Data Evento", 
+        "Horário Saída", "Horário Volta", "Qtd Alunos", 
+        "Identificação dos Alunos", "Roteiro", "Link Google Maps",
+        "Alimentação", "Cronograma (30 min)"
+      ]);
+      sheet.getRange(1, 1, 1, 11).setFontWeight("bold");
+    }
+    
+    var alunosTexto = (data.students || []).map(function(s) {
+      return s.name + " (RA: " + s.id + " - Turma: " + s.class + ")";
+    }).join(" | ");
+    
+    var cronogramaTexto = (data.schedule || []).map(function(slot) {
+      return "[" + slot.time + "] " + (slot.activity || "Sem atividade");
+    }).join("\n");
+    
+    sheet.appendRow([
+      new Date().toLocaleString("pt-BR"),
+      data.eventName,
+      data.eventDate,
+      data.departureTime,
+      data.returnTime,
+      (data.students || []).length,
+      alunosTexto,
+      data.itinerary,
+      data.mapsUrl || "",
+      data.food,
+      cronogramaTexto
+    ]);
+    
+    return ContentService.createTextOutput(JSON.stringify({ status: "success" }))
+      .setMimeType(ContentService.MimeType.JSON);
+  } catch (err) {
+    return ContentService.createTextOutput(JSON.stringify({ status: "error", message: err.toString() }))
+      .setMimeType(ContentService.MimeType.JSON);
+  }
+}</pre>
+                </div>
+            </div>
+
+            <div class="px-6 py-4 bg-slate-50 border-t border-slate-200 flex justify-end gap-2">
+                <button onclick="closeSheetsModal()" class="px-4 py-2 rounded-xl text-sm font-medium text-slate-600 hover:bg-slate-200 transition">Cancelar</button>
+                <button onclick="saveSheetsConfig()" class="px-5 py-2 rounded-xl text-sm font-semibold bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm transition">
+                    Salvar Conexão
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- JavaScript Principal -->
+    <script>
+        // URL Padrão do Google Apps Script fornecida pelo usuário
+        const DEFAULT_SHEETS_URL = 'https://script.google.com/macros/s/AKfycbyi31J5MPzNGkeOwxZCOzWHuX0k9kFaFX9D1h-EeUvbwF0rBvjtFkm6BBe1CFdQdghYjA/exec';
+
+        // Estado Global da Aplicação
+        let students = [];
+        let scheduleSlots = [];
+        let savedEvents = JSON.parse(localStorage.getItem('eventEdu_events') || '[]');
+        let sheetsUrl = localStorage.getItem('eventEdu_sheetsUrl') || DEFAULT_SHEETS_URL;
+        let currentMapsUrl = 'https://www.google.com/maps';
+
+        // Inicialização
+        document.addEventListener('DOMContentLoaded', () => {
+            // Define data padrão para hoje
+            const today = new Date().toISOString().split('T')[0];
+            document.getElementById('eventDate').value = today;
+
+            // Garante que a URL padrão esteja salva e ativa
+            if (!localStorage.getItem('eventEdu_sheetsUrl')) {
+                localStorage.setItem('eventEdu_sheetsUrl', DEFAULT_SHEETS_URL);
+            }
+            document.getElementById('sheetsWebhookUrl').value = sheetsUrl;
+            updateSheetsStatusUI();
+
+            // Gera blocos iniciais de 30 min (08:00 às 17:00)
+            generate30MinSlots();
+            renderStudents();
+            updateSavedBadge();
+        });
+
+        // Integração com Google Maps (Rota e Visualização)
+        function updateGoogleMap(silent = false) {
+            const origin = document.getElementById('mapOrigin').value.trim();
+            const destination = document.getElementById('mapDestination').value.trim();
+            const frame = document.getElementById('googleMapFrame');
+            const extLink = document.getElementById('externalMapsLink');
+
+            if (!origin && !destination) {
+                if (!silent) showToast('Informe pelo menos o Ponto de Partida ou o Destino.', 'warning');
+                return;
+            }
+
+            if (origin && destination) {
+                // Embed de rota entre origem e destino
+                const embedUrl = `https://maps.google.com/maps?saddr=${encodeURIComponent(origin)}&daddr=${encodeURIComponent(destination)}&output=embed`;
+                frame.src = embedUrl;
+                currentMapsUrl = `https://www.google.com/maps/dir/?api=1&origin=${encodeURIComponent(origin)}&destination=${encodeURIComponent(destination)}`;
+            } else {
+                // Embed de busca de local único
+                const singlePlace = destination || origin;
+                const embedUrl = `https://maps.google.com/maps?q=${encodeURIComponent(singlePlace)}&t=&z=14&ie=UTF8&iwloc=&output=embed`;
+                frame.src = embedUrl;
+                currentMapsUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(singlePlace)}`;
+            }
+
+            extLink.href = currentMapsUrl;
+            if (!silent) showToast('Mapa e rota atualizados!', 'success');
+        }
+
+        // Sistema de Notificações (Toast)
+        function showToast(message, type = 'info') {
+            const container = document.getElementById('toastContainer');
+            const toast = document.createElement('div');
+            
+            const styles = {
+                success: 'bg-emerald-600 text-white',
+                error: 'bg-rose-600 text-white',
+                warning: 'bg-amber-500 text-white',
+                info: 'bg-slate-800 text-white'
+            };
+
+            const icons = {
+                success: 'fa-circle-check',
+                error: 'fa-circle-exclamation',
+                warning: 'fa-triangle-exclamation',
+                info: 'fa-circle-info'
+            };
+
+            toast.className = `${styles[type] || styles.info} px-4 py-3 rounded-xl shadow-lg flex items-center gap-3 text-sm font-medium pointer-events-auto transform transition-all duration-300 translate-y-2 opacity-0`;
+            toast.innerHTML = `<i class="fa-solid ${icons[type]} text-base"></i><span class="flex-1">${message}</span>`;
+
+            container.appendChild(toast);
+            requestAnimationFrame(() => {
+                toast.classList.remove('translate-y-2', 'opacity-0');
+            });
+
+            setTimeout(() => {
+                toast.classList.add('opacity-0', 'translate-y-2');
+                setTimeout(() => toast.remove(), 300);
+            }, 4000);
+        }
+
+        // Gerenciamento de Alunos
+        function addStudent() {
+            const nameInput = document.getElementById('studentNameInput');
+            const idInput = document.getElementById('studentIdInput');
+            const classInput = document.getElementById('studentClassInput');
+
+            const name = nameInput.value.trim();
+            const id = idInput.value.trim() || 'N/A';
+            const studentClass = classInput.value.trim() || 'Geral';
+
+            if (!name) {
+                showToast('Informe o nome do aluno.', 'warning');
+                nameInput.focus();
+                return;
+            }
+
+            students.push({
+                uid: Date.now(),
+                name,
+                id,
+                class: studentClass
+            });
+
+            nameInput.value = '';
+            idInput.value = '';
+            classInput.value = '';
+            nameInput.focus();
+
+            renderStudents();
+            showToast('Aluno adicionado à lista.', 'success');
+        }
+
+        function removeStudent(uid) {
+            students = students.filter(s => s.uid !== uid);
+            renderStudents();
+        }
+
+        function renderStudents() {
+            const listEl = document.getElementById('studentsList');
+            const counterEl = document.getElementById('studentCounter');
+            counterEl.textContent = `${students.length} ${students.length === 1 ? 'aluno' : 'alunos'}`;
+
+            if (students.length === 0) {
+                listEl.innerHTML = `
+                    <div class="text-center py-6 border border-dashed border-slate-200 rounded-xl text-slate-400 text-xs">
+                        <i class="fa-solid fa-users text-xl mb-1.5 block text-slate-300"></i>
+                        Nenhum aluno adicionado ainda.
+                    </div>
+                `;
+                return;
+            }
+
+            listEl.innerHTML = students.map(s => `
+                <div class="flex items-center justify-between bg-slate-50 hover:bg-slate-100 px-3.5 py-2.5 rounded-xl border border-slate-200 transition">
+                    <div class="flex items-center gap-3 min-w-0">
+                        <div class="w-8 h-8 rounded-full bg-brand-100 text-brand-700 font-bold text-xs flex items-center justify-center shrink-0">
+                            ${s.name.charAt(0).toUpperCase()}
+                        </div>
+                        <div class="truncate">
+                            <p class="text-sm font-semibold text-slate-800 truncate">${escapeHtml(s.name)}</p>
+                            <p class="text-xs text-slate-500">RA/Matrícula: <span class="font-medium text-slate-700">${escapeHtml(s.id)}</span> • Turma: <span class="font-medium text-slate-700">${escapeHtml(s.class)}</span></p>
+                        </div>
+                    </div>
+                    <button onclick="removeStudent(${s.uid})" class="text-slate-400 hover:text-rose-600 p-1.5 rounded-lg transition" title="Remover aluno">
+                        <i class="fa-solid fa-trash-can text-sm"></i>
+                    </button>
+                </div>
+            `).join('');
+        }
+
+        // Geração de Intervalos de 30 Minutos
+        function timeToMinutes(timeStr) {
+            const [h, m] = timeStr.split(':').map(Number);
+            return h * 60 + m;
+        }
+
+        function minutesToTime(totalMins) {
+            const h = Math.floor(totalMins / 60) % 24;
+            const m = totalMins % 60;
+            return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
+        }
+
+        function generate30MinSlots(notify = false) {
+            const startStr = document.getElementById('departureTime').value;
+            const endStr = document.getElementById('returnTime').value;
+            const container = document.getElementById('timelineContainer');
+
+            if (!startStr || !endStr) return;
+
+            let startMins = timeToMinutes(startStr);
+            let endMins = timeToMinutes(endStr);
+
+            // Suporte caso o evento passe da meia-noite
+            if (endMins <= startMins) {
+                endMins += 24 * 60;
+            }
+
+            // Preserva atividades já digitadas para o mesmo horário
+            const existingMap = {};
+            scheduleSlots.forEach(slot => {
+                existingMap[slot.time] = { activity: slot.activity, category: slot.category };
+            });
+
+            const newSlots = [];
+            for (let current = startMins; current < endMins; current += 30) {
+                const next = Math.min(current + 30, endMins);
+                const label = `${minutesToTime(current)} - ${minutesToTime(next)}`;
+                newSlots.push({
+                    time: label,
+                    activity: existingMap[label]?.activity || '',
+                    category: existingMap[label]?.category || 'atividade'
+                });
+            }
+
+            scheduleSlots = newSlots;
+            renderTimeline();
+
+            if (notify) {
+                showToast(`${scheduleSlots.length} blocos de 30 minutos atualizados.`, 'info');
+            }
+        }
+
+        function updateSlotData(index, field, value) {
+            if (scheduleSlots[index]) {
+                scheduleSlots[index][field] = value;
+            }
+        }
+
+        function renderTimeline() {
+            const container = document.getElementById('timelineContainer');
+
+            if (scheduleSlots.length === 0) {
+                container.innerHTML = `<p class="text-xs text-slate-400 text-center py-6">Defina horários válidos de saída e volta.</p>`;
+                return;
+            }
+
+            const categoryBadges = {
+                atividade: 'border-l-brand-500',
+                deslocamento: 'border-l-amber-500',
+                alimentacao: 'border-l-emerald-500',
+                livre: 'border-l-purple-500'
+            };
+
+            container.innerHTML = scheduleSlots.map((slot, index) => `
+                <div class="bg-slate-50 p-3 rounded-xl border border-slate-200 border-l-4 ${categoryBadges[slot.category] || 'border-l-brand-500'} transition">
+                    <div class="flex items-center justify-between gap-2 mb-1.5">
+                        <span class="text-xs font-bold text-slate-800 bg-white px-2.5 py-1 rounded-md border border-slate-200 shadow-2xs">
+                            <i class="fa-regular fa-clock text-brand-600 mr-1"></i>${slot.time}
+                        </span>
+                        <select onchange="updateSlotData(${index}, 'category', this.value); renderTimeline();" class="text-xs bg-white border border-slate-200 rounded-md px-2 py-1 text-slate-600 outline-none focus:border-brand-500">
+                            <option value="atividade" ${slot.category === 'atividade' ? 'selected' : ''}>Atividade</option>
+                            <option value="deslocamento" ${slot.category === 'deslocamento' ? 'selected' : ''}>Deslocamento</option>
+                            <option value="alimentacao" ${slot.category === 'alimentacao' ? 'selected' : ''}>Alimentação</option>
+                            <option value="livre" ${slot.category === 'livre' ? 'selected' : ''}>Tempo Livre</option>
+                        </select>
+                    </div>
+                    <input type="text" 
+                           value="${escapeHtml(slot.activity)}" 
+                           oninput="updateSlotData(${index}, 'activity', this.value)"
+                           placeholder="Descreva a atividade deste bloco..." 
+                           class="w-full px-3 py-1.5 bg-white rounded-lg border border-slate-200 text-xs sm:text-sm text-slate-800 focus:ring-2 focus:ring-brand-500 outline-none">
+                </div>
+            `).join('');
+        }
+
+        // Integração com Google Sheets & Armazenamento Local
+        function openSheetsModal() {
+            document.getElementById('sheetsModal').classList.remove('hidden');
+        }
+
+        function closeSheetsModal() {
+            document.getElementById('sheetsModal').classList.add('hidden');
+        }
+
+        function saveSheetsConfig() {
+            const urlInput = document.getElementById('sheetsWebhookUrl').value.trim();
+            sheetsUrl = urlInput;
+            localStorage.setItem('eventEdu_sheetsUrl', sheetsUrl);
+            updateSheetsStatusUI();
+            closeSheetsModal();
+            showToast(sheetsUrl ? 'URL do Google Sheets salva com sucesso!' : 'Conexão removida.', 'success');
+        }
+
+        function updateSheetsStatusUI() {
+            const dot = document.getElementById('statusDot');
+            if (sheetsUrl && sheetsUrl.startsWith('https://script.google.com/')) {
+                dot.className = 'w-2.5 h-2.5 rounded-full bg-emerald-500';
+            } else {
+                dot.className = 'w-2.5 h-2.5 rounded-full bg-amber-500';
+            }
+        }
+
+        function copyAppsScript() {
+            const codeText = document.getElementById('appsScriptCode').innerText;
+            const textArea = document.createElement('textarea');
+            textArea.value = codeText;
+            document.body.appendChild(textArea);
+            textArea.select();
+            try {
+                document.execCommand('copy');
+                showToast('Código Apps Script copiado para a área de transferência!', 'success');
+            } catch (err) {
+                showToast('Não foi possível copiar automaticamente.', 'error');
+            }
+            document.body.removeChild(textArea);
+        }
+
+        async function saveAndSyncEvent() {
+            const eventName = document.getElementById('eventName').value.trim();
+            const eventDate = document.getElementById('eventDate').value;
+            const departureTime = document.getElementById('departureTime').value;
+            const returnTime = document.getElementById('returnTime').value;
+            const mapOrigin = document.getElementById('mapOrigin').value.trim();
+            const mapDestination = document.getElementById('mapDestination').value.trim();
+            const itinerary = document.getElementById('eventItinerary').value.trim();
+            const food = document.getElementById('eventFood').value.trim();
+
+            if (!eventName || !eventDate) {
+                showToast('Preencha pelo menos o Nome e a Data do evento.', 'warning');
+                return;
+            }
+
+            if (mapOrigin || mapDestination) {
+                updateGoogleMap(true);
+            }
+
+            const eventPayload = {
+                id: Date.now(),
+                createdAt: new Date().toLocaleString('pt-BR'),
+                eventName,
+                eventDate,
+                departureTime,
+                returnTime,
+                mapOrigin,
+                mapDestination,
+                mapsUrl: currentMapsUrl,
+                students: [...students],
+                itinerary,
+                food,
+                schedule: [...scheduleSlots]
+            };
+
+            // Salva localmente
+            savedEvents.unshift(eventPayload);
+            localStorage.setItem('eventEdu_events', JSON.stringify(savedEvents));
+            updateSavedBadge();
+
+            // Se houver URL do Google Sheets configurada, envia via POST
+            if (sheetsUrl) {
+                const btnSync = document.getElementById('btnSync');
+                const originalHTML = btnSync.innerHTML;
+                btnSync.disabled = true;
+                btnSync.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> Enviando...`;
+
+                try {
+                    // mode: 'no-cors' é necessário para Google Apps Script Web Apps sem preflight CORS complexo
+                    await fetch(sheetsUrl, {
+                        method: 'POST',
+                        mode: 'no-cors',
+                        headers: {
+                            'Content-Type': 'application/json',
+                        },
+                        body: JSON.stringify(eventPayload)
+                    });
+
+                    showToast('Evento salvo e enviado para o Google Sheets!', 'success');
+                } catch (error) {
+                    console.error('Erro ao sincronizar:', error);
+                    showToast('Salvo localmente, mas houve erro ao enviar ao Google Sheets.', 'error');
+                } finally {
+                    btnSync.disabled = false;
+                    btnSync.innerHTML = originalHTML;
+                }
+            } else {
+                showToast('Evento salvo localmente! Configure o Google Sheets para sincronizar na nuvem.', 'info');
+            }
+        }
+
+        // Gerenciamento de Abas e Eventos Salvos
+        function switchTab(tab) {
+            const editorView = document.getElementById('view-editor');
+            const savedView = document.getElementById('view-saved');
+            const tabEditor = document.getElementById('tab-editor');
+            const tabSaved = document.getElementById('tab-saved');
+
+            if (tab === 'editor') {
+                editorView.classList.remove('hidden');
+                savedView.classList.add('hidden');
+                tabEditor.className = 'px-4 py-2.5 rounded-xl text-sm font-semibold bg-brand-600 text-white shadow-sm transition flex items-center gap-2';
+                tabSaved.className = 'px-4 py-2.5 rounded-xl text-sm font-medium bg-white text-slate-600 hover:bg-slate-100 border border-slate-200 transition flex items-center gap-2';
+            } else {
+                editorView.classList.add('hidden');
+                savedView.classList.remove('hidden');
+                tabSaved.className = 'px-4 py-2.5 rounded-xl text-sm font-semibold bg-brand-600 text-white shadow-sm transition flex items-center gap-2';
+                tabEditor.className = 'px-4 py-2.5 rounded-xl text-sm font-medium bg-white text-slate-600 hover:bg-slate-100 border border-slate-200 transition flex items-center gap-2';
+                renderSavedEvents();
+            }
+        }
+
+        function updateSavedBadge() {
+            document.getElementById('savedCountBadge').textContent = savedEvents.length;
+        }
+
+        function renderSavedEvents() {
+            const grid = document.getElementById('savedEventsGrid');
+            if (savedEvents.length === 0) {
+                grid.innerHTML = `
+                    <div class="col-span-full text-center py-12 text-slate-400">
+                        <i class="fa-regular fa-folder-open text-4xl mb-2 block text-slate-300"></i>
+                        Nenhum evento salvo no histórico ainda.
+                    </div>
+                `;
+                return;
+            }
+
+            grid.innerHTML = savedEvents.map(ev => `
+                <div class="bg-slate-50 border border-slate-200 rounded-2xl p-5 flex flex-col justify-between hover:shadow-md transition">
+                    <div>
+                        <div class="flex items-start justify-between gap-2 mb-2">
+                            <h3 class="font-bold text-slate-900 text-base leading-snug">${escapeHtml(ev.eventName)}</h3>
+                            <button onclick="deleteSavedEvent(${ev.id})" class="text-slate-400 hover:text-rose-600 p-1" title="Excluir">
+                                <i class="fa-solid fa-trash-can text-xs"></i>
+                            </button>
+                        </div>
+                        <div class="space-y-1 text-xs text-slate-600 mb-4">
+                            <p><i class="fa-regular fa-calendar text-brand-600 w-4"></i> Data: <strong>${ev.eventDate}</strong></p>
+                            <p><i class="fa-regular fa-clock text-brand-600 w-4"></i> Horário: <strong>${ev.departureTime} às ${ev.returnTime}</strong></p>
+                            ${ev.mapDestination ? `<p class="truncate"><i class="fa-solid fa-location-dot text-brand-600 w-4"></i> Destino: <strong>${escapeHtml(ev.mapDestination)}</strong></p>` : ''}
+                            <p><i class="fa-solid fa-users text-brand-600 w-4"></i> Alunos inscritos: <strong>${ev.students.length}</strong></p>
+                            <p><i class="fa-solid fa-list-check text-brand-600 w-4"></i> Blocos de 30m: <strong>${ev.schedule.length}</strong></p>
+                        </div>
+                    </div>
+                    <div class="flex gap-2">
+                        <button onclick="loadEventIntoEditor(${ev.id})" class="flex-1 py-2 px-3 bg-white hover:bg-brand-50 text-brand-700 border border-brand-200 rounded-xl text-xs font-semibold transition">
+                            Carregar no Editor
+                        </button>
+                        ${ev.mapsUrl ? `<a href="${ev.mapsUrl}" target="_blank" rel="noopener noreferrer" class="py-2 px-3 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 rounded-xl text-xs font-semibold transition flex items-center justify-center" title="Ver Rota no Google Maps"><i class="fa-solid fa-map-location-dot"></i></a>` : ''}
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        function loadEventIntoEditor(id) {
+            const ev = savedEvents.find(e => e.id === id);
+            if (!ev) return;
+
+            document.getElementById('eventName').value = ev.eventName;
+            document.getElementById('eventDate').value = ev.eventDate;
+            document.getElementById('departureTime').value = ev.departureTime;
+            document.getElementById('returnTime').value = ev.returnTime;
+            document.getElementById('mapOrigin').value = ev.mapOrigin || '';
+            document.getElementById('mapDestination').value = ev.mapDestination || '';
+            document.getElementById('eventItinerary').value = ev.itinerary;
+            document.getElementById('eventFood').value = ev.food;
+
+            if (ev.mapOrigin || ev.mapDestination) {
+                updateGoogleMap(true);
+            }
+
+            students = JSON.parse(JSON.stringify(ev.students));
+            scheduleSlots = JSON.parse(JSON.stringify(ev.schedule));
+
+            renderStudents();
+            renderTimeline();
+            switchTab('editor');
+            showToast('Evento carregado para edição.', 'info');
+        }
+
+        function deleteSavedEvent(id) {
+            savedEvents = savedEvents.filter(e => e.id !== id);
+            localStorage.setItem('eventEdu_events', JSON.stringify(savedEvents));
+            updateSavedBadge();
+            renderSavedEvents();
+            showToast('Evento removido do histórico.', 'info');
+        }
+
+        function resetForm() {
+            document.getElementById('eventName').value = '';
+            document.getElementById('mapOrigin').value = '';
+            document.getElementById('mapDestination').value = '';
+            document.getElementById('eventItinerary').value = '';
+            document.getElementById('eventFood').value = '';
+            currentMapsUrl = 'https://www.google.com/maps';
+            document.getElementById('externalMapsLink').href = currentMapsUrl;
+            document.getElementById('googleMapFrame').src = 'https://maps.google.com/maps?q=Canoinhas,+SC&t=&z=13&ie=UTF8&iwloc=&output=embed';
+            students = [];
+            scheduleSlots = [];
+            renderStudents();
+            generate30MinSlots();
+            showToast('Formulário limpo.', 'info');
+        }
+
+        function escapeHtml(text) {
+            if (!text) return '';
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+    </script>
+</body>
+</html>
