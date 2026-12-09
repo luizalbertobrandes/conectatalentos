@@ -1,0 +1,318 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>CicloMapa Escolar</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&display=swap">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<style>
+:root{--ink:#1d2b2f;--mut:#5d6f74;--line:#d5dedb;--bg:#f4f7f6;--ac:#0f766e}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{font:15px/1.4 "Atkinson Hyperlegible",system-ui,sans-serif;color:var(--ink);display:grid;grid-template-columns:350px 1fr;background:var(--bg)}
+aside{overflow-y:auto;padding:14px;border-right:1px solid var(--line);background:#fff}
+#map{height:100%;min-height:300px}
+h1{font-size:20px;margin:0 0 2px}h2{font-size:15px;margin:16px 0 6px}
+p.s{margin:0 0 8px;color:var(--mut);font-size:13px}
+input[type=text],textarea{width:100%;padding:7px 9px;border:1px solid var(--line);border-radius:6px;font:inherit;margin-bottom:6px}
+textarea{resize:vertical;min-height:54px}
+button{font:inherit;padding:7px 10px;border:1px solid var(--line);border-radius:6px;background:#fff;color:var(--ink);cursor:pointer}
+button:hover{border-color:var(--ac)}button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px solid var(--ac);outline-offset:1px}
+button.pri{background:var(--ac);border-color:var(--ac);color:#fff}
+.row{display:flex;gap:6px;flex-wrap:wrap}.row>*{flex:1}
+.tools{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.tools button{display:flex;align-items:center;gap:7px;text-align:left;font-size:13px;padding:6px 8px}
+.tools button.on{background:#e3f3f0;border-color:var(--ac);box-shadow:inset 0 0 0 1px var(--ac)}
+.sw{display:inline-block;width:26px;height:0;border-top:5px solid;flex:none}.sw.d{border-top-style:dashed}
+.chip{display:inline-flex;align-items:center;gap:4px;background:#e8efed;border-radius:99px;padding:2px 4px 2px 10px;margin:0 4px 4px 0;font-size:13px}
+.chip button{border:0;background:none;padding:0 6px;color:var(--mut)}
+#list{list-style:none;margin:0;padding:0;max-height:200px;overflow:auto;font-size:13px}
+#list li{display:flex;gap:6px;align-items:center;padding:4px 0;border-bottom:1px solid var(--line);cursor:pointer}
+#list li span.n{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#list button{padding:0 6px;border:0;color:var(--mut)}
+label.c{display:flex;gap:6px;align-items:center;font-size:13px;margin:3px 0}
+#stats{font-size:13px;background:var(--bg);border-radius:6px;padding:8px}
+#hint{position:absolute;z-index:999;left:calc(350px + 60px);top:12px;background:#fff;border:1px solid var(--line);border-radius:6px;padding:6px 10px;font-size:13px;max-width:420px;box-shadow:0 1px 4px #0002}
+#msg{font-size:13px;color:var(--ac);min-height:18px}
+.sg{display:flex;align-items:center;justify-content:center;width:34px;height:34px;font-size:17px;font-weight:700;border:3px solid #fff;box-shadow:0 1px 4px #0006;background:#fff}
+.sg.blue{background:#1d4ed8;color:#fff;border-radius:6px}
+.sg.red{border-radius:50%;border:4px solid #dc2626;color:#111;font-size:14px}
+.sg.warn{background:#facc15;border:3px solid #111;border-radius:6px;color:#111}
+.sg.sem{width:22px;height:46px;background:#111;border-radius:6px;flex-direction:column;gap:3px;margin:-6px 6px;border:2px solid #fff}
+.sg.sem i{width:11px;height:11px;border-radius:50%;display:block}
+.sg.sem b{font-size:11px;line-height:1}
+.sg.sug{outline:3px dashed #2563eb;outline-offset:2px}
+.txt{background:#fffc;padding:1px 6px;border-radius:4px;font-weight:700;font-size:13px;white-space:nowrap;border:1px solid #0003}
+.pop input,.pop textarea{margin-bottom:5px}
+@media(max-width:800px){body{grid-template-columns:1fr;grid-template-rows:auto 60vh}aside{max-height:48vh;order:2}#map{order:1;height:60vh}#hint{left:10px}}
+@media print{aside,#hint{display:none}body{display:block}#map{height:100vh}}
+</style>
+</head>
+<body>
+<aside>
+  <h1>CicloMapa Escolar</h1>
+  <p class="s">Trace as ciclovias que existem e proponha as novas para ligar os bairros ao centro.</p>
+
+  <h2>Projeto</h2>
+  <input type="text" id="titulo" placeholder="Título do projeto">
+  <input type="text" id="equipe" placeholder="Nome da equipe">
+  <div class="row"><input type="text" id="aluno" placeholder="Nome do aluno"><button id="addAluno" style="flex:0 0 auto">Adicionar</button></div>
+  <div id="alunos"></div>
+
+  <h2>Ciclovias e ciclofaixas</h2>
+  <div class="tools" id="toolLines"></div>
+
+  <h2>Placas e semáforos</h2>
+  <label class="c"><input type="checkbox" id="msug" checked> Colocar como sugestão (nova)</label>
+  <div class="tools" id="toolSigns"></div>
+
+  <h2>Outras ferramentas</h2>
+  <div class="tools">
+    <button data-tool="select" class="on">🖐 Selecionar / mover</button>
+    <button data-tool="text">✏️ Escrever rótulo</button>
+    <button data-tool="erase">🗑 Apagar item</button>
+    <button id="finish">✔ Concluir traçado</button>
+  </div>
+
+  <h2>Mapa</h2>
+  <div class="row"><input type="text" id="busca" placeholder="Buscar rua ou bairro"><button id="goBusca" style="flex:0 0 auto">Buscar</button></div>
+  <label class="c"><input type="checkbox" id="vEx" checked> Mostrar existentes</label>
+  <label class="c"><input type="checkbox" id="vSug" checked> Mostrar sugeridas</label>
+  <label class="c"><input type="checkbox" id="vOsm" checked> Mostrar ciclovias do OpenStreetMap</label>
+  <button id="loadOsm" style="width:100%;margin-top:4px">Carregar ciclovias do OpenStreetMap nesta área</button>
+
+  <h2>Resumo</h2>
+  <div id="stats"></div>
+  <ul id="list"></ul>
+
+  <h2>Arquivo</h2>
+  <div class="row">
+    <button class="pri" id="save">Salvar no computador</button>
+    <button id="open">Abrir projeto</button>
+  </div>
+  <div class="row" style="margin-top:6px"><button id="geo">Exportar GeoJSON</button><button id="print">Imprimir mapa</button><button id="novo">Novo</button></div>
+  <p id="msg"></p>
+  <input type="file" id="file" accept=".json,application/json" hidden>
+</aside>
+<div id="hint">Escolha uma ferramenta à esquerda.</div>
+<div id="map"></div>
+
+<script>
+const LINES={
+  ciclovia_ex:{label:'Ciclovia existente',color:'#15803d',dash:null,sug:false},
+  ciclofaixa_ex:{label:'Ciclofaixa existente',color:'#d97706',dash:null,sug:false},
+  ciclovia_sug:{label:'Ciclovia sugerida',color:'#2563eb',dash:'10 9',sug:true},
+  ciclofaixa_sug:{label:'Ciclofaixa sugerida',color:'#9333ea',dash:'10 9',sug:true}
+};
+const TL='<i style="background:#ef4444"></i><i style="background:#facc15"></i><i style="background:#22c55e"></i>';
+const SIGNS={
+  placa_ciclovia:{label:'Placa: ciclovia / ciclofaixa',cls:'blue',h:'🚲'},
+  placa_compart:{label:'Placa: via compartilhada',cls:'blue',h:'<span style="font-size:13px">🚲🚶</span>'},
+  placa_atencao:{label:'Placa: atenção ciclistas',cls:'warn',h:'⚠'},
+  placa_vel:{label:'Placa: máx. 20 km/h',cls:'red',h:'20'},
+  placa_proib:{label:'Placa: proibido motorizados',cls:'red',h:'🏍'},
+  placa_pare:{label:'Placa: pare / dê a preferência',cls:'red',h:'PARE'},
+  bicicletario:{label:'Bicicletário',cls:'blue',h:'P'},
+  sem_ciclo:{label:'Semáforo para ciclistas',cls:'sem',h:TL+'<b>🚲</b>'},
+  sem_misto:{label:'Semáforo ciclistas + pedestres',cls:'sem',h:TL+'<b>🚲🚶</b>'}
+};
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const KEY='ciclomapa-escolar';
+
+const map=L.map('map',{doubleClickZoom:false}).setView([-26.1766,-50.39],14);
+L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap'}).addTo(map);
+const groups={ex:L.layerGroup().addTo(map),sug:L.layerGroup().addTo(map)},osm=L.layerGroup().addTo(map);
+let meta={titulo:'',equipe:'',alunos:[]},items=[],layers={},tool='select',draft=null,uid=1;
+const pv=L.polyline([],{weight:4,dashArray:'3 8',interactive:false}).addTo(map);
+
+const isSug=it=>it.k==='line'?LINES[it.t].sug:!!it.sug;
+const nameOf=it=>it.n||(it.k==='line'?LINES[it.t].label:it.k==='text'?'Rótulo':SIGNS[it.t].label);
+const km=c=>{let d=0;for(let i=1;i<c.length;i++)d+=map.distance(c[i-1],c[i]);return d/1000};
+
+function mkIcon(it){
+  if(it.k==='text')return L.divIcon({className:'',html:`<div class="txt">${esc(it.n||'Texto')}</div>`,iconAnchor:[0,10]});
+  const s=SIGNS[it.t];
+  return L.divIcon({className:'',html:`<div class="sg ${s.cls} ${it.sug?'sug':''}">${s.h}</div>`,iconSize:[34,34],iconAnchor:[17,17]});
+}
+function build(it){
+  let l;
+  if(it.k==='line'){const t=LINES[it.t];l=L.polyline(it.c,{color:t.color,weight:6,dashArray:t.dash,opacity:.9});}
+  else{l=L.marker(it.c,{icon:mkIcon(it),draggable:true});
+    l.on('dragend',()=>{const p=l.getLatLng();it.c=[p.lat,p.lng];persist();renderList();});}
+  l.on('click',e=>{
+    if(tool==='erase'){L.DomEvent.stopPropagation(e);del(it.id);}
+    else if(tool==='select'){L.DomEvent.stopPropagation(e);edit(it,e.latlng);}
+  });
+  (isSug(it)?groups.sug:groups.ex).addLayer(l);layers[it.id]=l;
+}
+function add(it){it.id=uid++;items.push(it);build(it);persist();renderList();}
+function del(id){
+  const l=layers[id];if(l){groups.ex.removeLayer(l);groups.sug.removeLayer(l);}
+  delete layers[id];items=items.filter(i=>i.id!==id);map.closePopup();persist();renderList();
+}
+function edit(it,ll){
+  const d=document.createElement('div');d.className='pop';
+  const isSign=it.k==='sign';
+  d.innerHTML=`<b>${esc(it.k==='line'?LINES[it.t].label:it.k==='text'?'Rótulo':SIGNS[it.t].label)}</b>
+  <input type="text" id="pn" placeholder="${it.k==='text'?'Texto':'Nome ou rua'}" value="${esc(it.n)}">
+  ${it.k==='text'?'':`<textarea id="pt" placeholder="Justificativa ou observação">${esc(it.note)}</textarea>`}
+  ${isSign?`<label class="c"><input type="checkbox" id="ps" ${it.sug?'checked':''}> Sugestão (nova)</label>`:''}
+  ${it.k==='line'?`<div>Extensão: <b>${km(it.c).toFixed(2)} km</b></div>`:''}
+  <button id="pd">Excluir</button>`;
+  d.querySelector('#pn').oninput=e=>{it.n=e.target.value;if(it.k==='text')layers[it.id].setIcon(mkIcon(it));persist();renderList();};
+  const pt=d.querySelector('#pt');if(pt)pt.oninput=e=>{it.note=e.target.value;persist();};
+  const ps=d.querySelector('#ps');if(ps)ps.onchange=e=>{
+    it.sug=e.target.checked;const l=layers[it.id];groups.ex.removeLayer(l);groups.sug.removeLayer(l);
+    l.setIcon(mkIcon(it));(it.sug?groups.sug:groups.ex).addLayer(l);persist();renderList();};
+  d.querySelector('#pd').onclick=()=>del(it.id);
+  L.popup().setLatLng(ll).setContent(d).openOn(map);
+}
+
+/* desenho */
+const ll=e=>[+e.latlng.lat.toFixed(6),+e.latlng.lng.toFixed(6)];
+map.on('click',e=>{
+  if(tool==='select'||tool==='erase')return;
+  if(LINES[tool]){
+    draft=draft||{t:tool,c:[]};const p=ll(e),last=draft.c[draft.c.length-1];
+    if(!last||map.distance(last,p)>1)draft.c.push(p);
+    drawDraft();return;
+  }
+  if(tool==='text'){const n=prompt('Texto do rótulo (ex.: Bairro Água Verde):');if(n)add({k:'text',c:ll(e),n});return;}
+  if(SIGNS[tool])add({k:'sign',t:tool,c:ll(e),sug:$('#msug').checked,n:'',note:''});
+});
+map.on('dblclick',finish);
+map.on('mousemove',e=>draft&&drawDraft(e.latlng));
+function drawDraft(cur){
+  if(!draft){pv.setLatLngs([]);return;}
+  const pts=[...draft.c];if(cur)pts.push(cur);
+  pv.setStyle({color:LINES[draft.t].color});pv.setLatLngs(pts);
+}
+function finish(){
+  if(draft&&draft.c.length>=2)add({k:'line',t:draft.t,c:draft.c,n:'',note:''});
+  draft=null;drawDraft();
+}
+document.addEventListener('keydown',e=>{
+  if(/INPUT|TEXTAREA/.test(document.activeElement.tagName))return;
+  if(e.key==='Enter')finish();
+  if(e.key==='Escape'){draft=null;drawDraft();setTool('select');}
+  if(e.key==='Backspace'&&draft){e.preventDefault();draft.c.pop();drawDraft();}
+});
+
+/* ferramentas */
+const HINTS={select:'Clique num item para editar. Arraste placas e semáforos para mover.',
+  erase:'Clique num item para apagá-lo.',text:'Clique no mapa para escrever um rótulo (bairro, ponto de referência).'};
+function setTool(t){
+  if(draft&&t!==draft.t)finish();
+  tool=t;
+  document.querySelectorAll('.tools button[data-tool]').forEach(b=>b.classList.toggle('on',b.dataset.tool===t));
+  map.getContainer().style.cursor=t==='select'?'':'crosshair';
+  $('#hint').textContent=LINES[t]?'Clique para marcar os pontos do trajeto. Clique duas vezes ou tecle Enter para concluir. Backspace desfaz o último ponto. Esc cancela.':
+    SIGNS[t]?'Clique no mapa para colocar: '+SIGNS[t].label+'.':HINTS[t];
+}
+for(const[k,v]of Object.entries(LINES)){
+  const b=document.createElement('button');b.dataset.tool=k;
+  b.innerHTML=`<span class="sw ${v.dash?'d':''}" style="border-color:${v.color}"></span>${v.label}`;$('#toolLines').append(b);
+}
+for(const[k,v]of Object.entries(SIGNS)){
+  const b=document.createElement('button');b.dataset.tool=k;
+  b.innerHTML=`<div class="sg ${v.cls}" style="transform:scale(.6);margin:-6px -4px -6px -6px;flex:none">${v.h}</div>${v.label.replace(/^Placa: /,'')}`;$('#toolSigns').append(b);
+}
+document.querySelectorAll('.tools button[data-tool]').forEach(b=>b.onclick=()=>setTool(b.dataset.tool));
+$('#finish').onclick=finish;
+
+/* projeto e equipe */
+function renderAlunos(){
+  $('#alunos').innerHTML=meta.alunos.map((a,i)=>`<span class="chip">${esc(a)}<button data-i="${i}" aria-label="Remover ${esc(a)}">×</button></span>`).join('');
+  $('#alunos').querySelectorAll('button').forEach(b=>b.onclick=()=>{meta.alunos.splice(+b.dataset.i,1);renderAlunos();persist();});
+}
+function addAluno(){const v=$('#aluno').value.trim();if(!v)return;meta.alunos.push(v);$('#aluno').value='';renderAlunos();persist();}
+$('#addAluno').onclick=addAluno;$('#aluno').onkeydown=e=>e.key==='Enter'&&addAluno();
+$('#titulo').oninput=e=>{meta.titulo=e.target.value;persist();};
+$('#equipe').oninput=e=>{meta.equipe=e.target.value;persist();};
+
+/* lista e resumo */
+function renderList(){
+  const tot={};let n=0;
+  for(const it of items)if(it.k==='line'){tot[it.t]=(tot[it.t]||0)+km(it.c);}
+  const signs=items.filter(i=>i.k==='sign');
+  const sx=signs.filter(i=>!i.sug).length,ss=signs.length-sx;
+  $('#stats').innerHTML=Object.entries(LINES).map(([k,v])=>`${v.label}: <b>${(tot[k]||0).toFixed(2)} km</b>`).join('<br>')+
+    `<br>Placas e semáforos: <b>${sx}</b> existentes, <b>${ss}</b> sugeridos`;
+  $('#list').innerHTML=items.map(it=>`<li data-id="${it.id}"><span class="n">${esc(nameOf(it))}${isSug(it)?' (sugestão)':''}</span>${it.k==='line'?`<small>${km(it.c).toFixed(2)} km</small>`:''}<button aria-label="Excluir">✕</button></li>`).join('')||'<li style="cursor:default;color:var(--mut)">Nenhum item ainda.</li>';
+  $('#list').querySelectorAll('li[data-id]').forEach(li=>{
+    const id=+li.dataset.id;
+    li.onclick=e=>{const it=items.find(i=>i.id===id);if(e.target.tagName==='BUTTON'){del(id);return;}
+      it.k==='line'?map.fitBounds(L.polyline(it.c).getBounds(),{maxZoom:17}):map.setView(it.c,17);};
+  });
+}
+
+/* salvar / abrir */
+const data=()=>({app:'CicloMapa Escolar',versao:1,projeto:meta,mapa:{centro:[map.getCenter().lat,map.getCenter().lng],zoom:map.getZoom()},itens:items});
+function persist(){try{localStorage.setItem(KEY,JSON.stringify(data()));}catch(e){}}
+function download(name,text,type){
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type}));a.download=name;
+  document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+}
+const slug=s=>(s||'projeto').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/gi,'-').replace(/^-|-$/g,'').toLowerCase()||'projeto';
+function say(t){$('#msg').textContent=t;setTimeout(()=>$('#msg').textContent='',5000);}
+$('#save').onclick=()=>{download(`ciclomapa-${slug(meta.equipe||meta.titulo)}.json`,JSON.stringify(data(),null,1),'application/json');say('Projeto salvo na pasta de downloads.');};
+$('#open').onclick=()=>$('#file').click();
+$('#file').onchange=async e=>{
+  const f=e.target.files[0];if(!f)return;
+  try{load(JSON.parse(await f.text()));say('Projeto aberto.');}catch(err){say('Arquivo inválido. Abra um .json salvo por este app.');}
+  e.target.value='';
+};
+function load(d){
+  Object.values(layers).forEach(l=>{groups.ex.removeLayer(l);groups.sug.removeLayer(l);});
+  layers={};items=[];meta={titulo:'',equipe:'',alunos:[],...(d.projeto||{})};
+  $('#titulo').value=meta.titulo;$('#equipe').value=meta.equipe;renderAlunos();
+  (d.itens||[]).forEach(it=>{if((it.k==='line'&&LINES[it.t])||(it.k==='sign'&&SIGNS[it.t])||it.k==='text'){items.push(it);build(it);}});
+  uid=items.reduce((m,i)=>Math.max(m,i.id||0),0)+1;
+  if(d.mapa)map.setView(d.mapa.centro,d.mapa.zoom);
+  else if(items.length)map.fitBounds(L.latLngBounds(items.flatMap(i=>i.k==='line'?i.c:[i.c])));
+  renderList();persist();
+}
+$('#novo').onclick=()=>{if(confirm('Começar um projeto novo? Salve o atual antes, se quiser guardá-lo.'))load({projeto:{},itens:[]});};
+$('#print').onclick=()=>window.print();
+$('#geo').onclick=()=>{
+  const fs=items.map(it=>({type:'Feature',properties:{tipo:it.t||'texto',nome:it.n||'',obs:it.note||'',sugestao:isSug(it)},
+    geometry:it.k==='line'?{type:'LineString',coordinates:it.c.map(p=>[p[1],p[0]])}:{type:'Point',coordinates:[it.c[1],it.c[0]]}}));
+  download(`ciclomapa-${slug(meta.equipe||meta.titulo)}.geojson`,JSON.stringify({type:'FeatureCollection',features:fs}),'application/geo+json');
+};
+
+/* visibilidade */
+const vis=(id,l)=>$(id).onchange=e=>e.target.checked?map.addLayer(l):map.removeLayer(l);
+vis('#vEx',groups.ex);vis('#vSug',groups.sug);vis('#vOsm',osm);
+
+/* busca e OpenStreetMap */
+async function busca(){
+  const q=$('#busca').value.trim();if(!q)return;
+  try{const r=await (await fetch('https://nominatim.openstreetmap.org/search?format=json&limit=1&q='+encodeURIComponent(q))).json();
+    r[0]?map.setView([+r[0].lat,+r[0].lon],16):say('Local não encontrado.');}catch(e){say('Sem conexão para buscar.');}
+}
+$('#goBusca').onclick=busca;$('#busca').onkeydown=e=>e.key==='Enter'&&busca();
+$('#loadOsm').onclick=async()=>{
+  if(map.getZoom()<13){say('Aproxime o mapa (zoom 13 ou mais) e tente de novo.');return;}
+  const b=map.getBounds(),bb=`${b.getSouth()},${b.getWest()},${b.getNorth()},${b.getEast()}`;
+  const q=`[out:json][timeout:25];(way["highway"="cycleway"](${bb});way["cycleway"~"lane|track"](${bb});way["cycleway:both"~"lane|track"](${bb}););out geom;`;
+  say('Buscando ciclovias no OpenStreetMap…');
+  try{
+    const r=await (await fetch('https://overpass-api.de/api/interpreter',{method:'POST',body:'data='+encodeURIComponent(q)})).json();
+    osm.clearLayers();
+    r.elements.forEach(w=>{if(!w.geometry)return;
+      L.polyline(w.geometry.map(p=>[p.lat,p.lon]),{color:'#0e7490',weight:3,opacity:.85,interactive:true})
+       .bindTooltip((w.tags&&w.tags.name)||'Ciclovia (OpenStreetMap)').addTo(osm);});
+    say(r.elements.length?`${r.elements.length} trechos carregados (linhas azul-petróleo finas).`:'Nenhuma ciclovia cadastrada no OpenStreetMap nesta área.');
+  }catch(e){say('Não foi possível consultar o OpenStreetMap agora.');}
+};
+
+/* início: recupera o último projeto automaticamente */
+try{const s=localStorage.getItem(KEY);if(s)load(JSON.parse(s));}catch(e){}
+renderAlunos();renderList();setTool('select');
+</script>
+</body>
+</html>
