@@ -1,0 +1,1060 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>GeoDesafio Canoinhas | Senac Jovens Talentos</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Leaflet CSS & JS para mapas interativos em tempo real centrados em Canoinhas-SC -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <!-- Google Fonts: Inter -->
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    body {
+      font-family: 'Inter', sans-serif;
+    }
+    /* Ajuste responsivo do mapa */
+    #map {
+      width: 100%;
+      height: 100%;
+      z-index: 10;
+    }
+    /* Customização das barras de rolagem */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #f1f5f9;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #94a3b8;
+    }
+    /* Ícones customizados no mapa */
+    .custom-div-icon {
+      background: transparent;
+      border: none;
+    }
+  </style>
+</head>
+<body class="bg-slate-100 text-slate-800 h-screen flex flex-col overflow-hidden">
+
+  <!-- Cabeçalho Institucional Senac Canoinhas -->
+  <header class="bg-gradient-to-r from-blue-900 via-blue-800 to-indigo-900 text-white px-4 py-3 shadow-lg flex flex-wrap items-center justify-between gap-3 z-30 shrink-0">
+    <div class="flex items-center gap-3">
+      <div class="bg-amber-400 text-blue-950 font-extrabold px-3 py-1.5 rounded-xl text-sm tracking-tight shadow-sm flex items-center gap-1.5">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M9 20l-5.447-2.724A1 1 0 013 16.382V5.618a1 1 0 011.447-.894L9 7m0 13l6-3m-6 3V7m6 10l4.553 2.276A1 1 0 0021 18.382V7.618a1 1 0 00-.553-.894L15 4m0 13V4m0 0L9 7" />
+        </svg>
+        <span>SENAC CANOINHAS</span>
+      </div>
+      <div>
+        <h1 class="text-base sm:text-lg font-bold leading-tight">GeoDesafio: Mobilidade & Logística Inteligente</h1>
+        <p class="text-xs text-blue-200 hidden sm:block">Laboratório Prático de Planejamento Urbano, Intermodalidade e Delivery Sustentável</p>
+      </div>
+    </div>
+
+    <!-- Indicadores de Progresso do Hackathon / Oficina -->
+    <div class="flex items-center gap-2 sm:gap-4">
+      <div class="bg-blue-950/60 border border-blue-700/60 px-3 py-1.5 rounded-xl text-xs flex items-center gap-2">
+        <span class="text-blue-200">Progresso da Equipe:</span>
+        <span id="scoreDisplay" class="font-extrabold text-amber-400 text-sm">0 / 100 pts</span>
+      </div>
+      <button onclick="openGoogleMapsExternal()" class="bg-emerald-500 hover:bg-emerald-600 text-white text-xs font-semibold px-3 py-2 rounded-xl shadow transition flex items-center gap-1.5 cursor-pointer" title="Abrir localização exata no Google Maps">
+        <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 24 24">
+          <path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5c-1.38 0-2.5-1.12-2.5-2.5s1.12-2.5 2.5-2.5 2.5 1.12 2.5 2.5-1.12 2.5-2.5 2.5z"/>
+        </svg>
+        <span class="hidden md:inline">Abrir no Google Maps</span>
+      </button>
+      <button onclick="exportProjectJSON()" class="bg-white/15 hover:bg-white/25 text-white text-xs font-semibold px-3 py-2 rounded-xl transition flex items-center gap-1.5 cursor-pointer">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+        </svg>
+        <span>Exportar Plano</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- Barra de Navegação dos 4 Desafios -->
+  <nav class="bg-white border-b border-slate-200 px-3 py-2 flex items-center gap-2 overflow-x-auto shrink-0 z-20 shadow-sm">
+    <button onclick="switchMission(1)" id="tab-1" class="mission-tab active-tab px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold flex items-center gap-2 transition whitespace-nowrap cursor-pointer bg-blue-600 text-white shadow-sm">
+      <span class="bg-white/20 px-1.5 py-0.5 rounded-md text-xs">1</span>
+      <span>Ciclovias & Sinalização</span>
+    </button>
+    <button onclick="switchMission(2)" id="tab-2" class="mission-tab px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold flex items-center gap-2 transition whitespace-nowrap cursor-pointer bg-slate-100 text-slate-700 hover:bg-slate-200">
+      <span class="bg-slate-300/70 px-1.5 py-0.5 rounded-md text-xs">2</span>
+      <span>Integração Intermodal</span>
+    </button>
+    <button onclick="switchMission(3)" id="tab-3" class="mission-tab px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold flex items-center gap-2 transition whitespace-nowrap cursor-pointer bg-slate-100 text-slate-700 hover:bg-slate-200">
+      <span class="bg-slate-300/70 px-1.5 py-0.5 rounded-md text-xs">3</span>
+      <span>Frete Bike & Ciclomotor</span>
+    </button>
+    <button onclick="switchMission(4)" id="tab-4" class="mission-tab px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold flex items-center gap-2 transition whitespace-nowrap cursor-pointer bg-slate-100 text-slate-700 hover:bg-slate-200">
+      <span class="bg-slate-300/70 px-1.5 py-0.5 rounded-md text-xs">4</span>
+      <span>Polos Gastronômicos</span>
+    </button>
+    <div class="ml-auto hidden lg:flex items-center gap-2 text-xs text-slate-500 pr-2">
+      <span class="inline-block w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse"></span>
+      <span>Mapa Base: Canoinhas - SC (-26.1767°, -50.3900°)</span>
+    </div>
+  </nav>
+
+  <!-- Área Principal: Painel Lateral de Tarefas + Mapa Interativo -->
+  <main class="flex-1 flex flex-col lg:flex-row overflow-hidden relative">
+
+    <!-- Painel Lateral de Controle dos Desafios -->
+    <aside class="w-full lg:w-[430px] bg-white border-r border-slate-200 flex flex-col h-[48%] lg:h-full overflow-hidden z-20 shadow-md">
+
+      <!-- Mensagem de Notificação / Toast Interno -->
+      <div id="toastBanner" class="hidden bg-slate-900 text-white text-xs px-4 py-2.5 flex items-center justify-between gap-2 transition-all">
+        <span id="toastText">Ação registrada no mapa!</span>
+        <button onclick="hideToast()" class="text-slate-400 hover:text-white font-bold">✕</button>
+      </div>
+
+      <!-- Conteúdo Rolável das Missões -->
+      <div class="flex-1 overflow-y-auto p-4 space-y-4">
+
+        <!-- ==================== MISSÃO 1: CICLOVIAS E SINALIZAÇÃO ==================== -->
+        <section id="panel-1" class="space-y-4">
+          <div class="bg-blue-50 border border-blue-200 rounded-2xl p-3.5">
+            <div class="flex items-center justify-between mb-1">
+              <span class="text-[11px] font-bold uppercase tracking-wider text-blue-700">Desafio 01 • Mobilidade Urbana</span>
+              <span id="badge-m1" class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800">Em andamento</span>
+            </div>
+            <h2 class="text-base font-bold text-slate-900">Plano Cicloviário Integrado de Canoinhas</h2>
+            <p class="text-xs text-slate-600 mt-1 leading-relaxed">
+              Mapeie ciclovias existentes, projete novas <strong>ciclofaixas nas calçadas</strong> conectando os bairros (Centro, Campo d'Água Verde, Tricolin, Sossego, Alto das Palmeiras) e insira <strong>semáforos com tempo para ciclistas</strong> e placas de trânsito.
+            </p>
+          </div>
+
+          <!-- Seletor de Ferramenta no Mapa -->
+          <div class="space-y-2">
+            <label class="text-xs font-bold text-slate-700 uppercase tracking-wide">1. Escolha a ferramenta para clicar no mapa:</label>
+            <div class="grid grid-cols-2 gap-2">
+              <button onclick="setTool('draw_ciclovia')" id="tool-draw_ciclovia" class="tool-btn p-2.5 rounded-xl border-2 border-blue-600 bg-blue-50 text-left transition cursor-pointer">
+                <div class="text-xs font-bold text-blue-900 flex items-center gap-1.5">
+                  <span class="w-3 h-1.5 bg-emerald-600 inline-block rounded"></span> Ciclovia Exclusiva
+                </div>
+                <p class="text-[11px] text-slate-600 mt-0.5">Clique nos pontos do trajeto</p>
+              </button>
+              <button onclick="setTool('draw_calcada')" id="tool-draw_calcada" class="tool-btn p-2.5 rounded-xl border border-slate-200 hover:border-amber-500 bg-white text-left transition cursor-pointer">
+                <div class="text-xs font-bold text-amber-800 flex items-center gap-1.5">
+                  <span class="w-3 h-1.5 bg-amber-500 inline-block rounded"></span> Ciclofaixa na Calçada
+                </div>
+                <p class="text-[11px] text-slate-600 mt-0.5">Compartilhada/calçada larga</p>
+              </button>
+              <button onclick="setTool('add_semaforo')" id="tool-add_semaforo" class="tool-btn p-2.5 rounded-xl border border-slate-200 hover:border-red-500 bg-white text-left transition cursor-pointer">
+                <div class="text-xs font-bold text-red-700">🚦 Semáforo Ciclista</div>
+                <p class="text-[11px] text-slate-600 mt-0.5">Define tempo de travessia (s)</p>
+              </button>
+              <button onclick="setTool('add_placa')" id="tool-add_placa" class="tool-btn p-2.5 rounded-xl border border-slate-200 hover:border-indigo-500 bg-white text-left transition cursor-pointer">
+                <div class="text-xs font-bold text-indigo-700">🛑 Placa de Trânsito</div>
+                <p class="text-[11px] text-slate-600 mt-0.5">R-34, A-30a, Preferência</p>
+              </button>
+            </div>
+          </div>
+
+          <!-- Configurações de Semáforo / Placa / Traçado Ativo -->
+          <div class="bg-slate-50 border border-slate-200 rounded-2xl p-3 space-y-2.5">
+            <div class="grid grid-cols-2 gap-2">
+              <div>
+                <label class="block text-[11px] font-semibold text-slate-600 mb-1">Tempo Verde Ciclista (seg)</label>
+                <input type="number" id="inputSemaforoTempo" value="18" min="8" max="60" class="w-full px-2.5 py-1.5 text-xs bg-white border border-slate-300 rounded-xl focus:outline-none focus:border-blue-500" />
+              </div>
+              <div>
+                <label class="block text-[11px] font-semibold text-slate-600 mb-1">Tipo de Placa Viária</label>
+                <select id="selectPlacaTipo" class="w-full px-2 py-1.5 text-xs bg-white border border-slate-300 rounded-xl focus:outline-none focus:border-blue-500">
+                  <option value="R-34 (Circulação Exclusiva Bikes)">R-34 Exclusiva Bikes</option>
+                  <option value="R-36b (Ciclistas à Esquerda / Pedestres à Direita)">R-36b Calçada Compartilhada</option>
+                  <option value="A-30a (Trânsito de Ciclistas)">A-30a Alerta Ciclistas</option>
+                  <option value="R-19 (Velocidade Máx. 30 km/h Zona Calma)">R-19 Zona 30 km/h</option>
+                </select>
+              </div>
+            </div>
+
+            <!-- Controle de Traçado em Andamento -->
+            <div class="flex items-center justify-between pt-1 border-t border-slate-200">
+              <span id="drawingStatus" class="text-[11px] text-slate-600 font-medium">Clique no mapa para iniciar um trecho...</span>
+              <div class="flex gap-1.5">
+                <button onclick="finishCurrentRoute()" class="px-2.5 py-1 bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-semibold rounded-lg cursor-pointer">Concluir Trecho</button>
+                <button onclick="cancelCurrentRoute()" class="px-2 py-1 bg-slate-200 hover:bg-slate-300 text-slate-700 text-[11px] font-semibold rounded-lg cursor-pointer">Limpar</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Checklist de Conexão entre Bairros de Canoinhas -->
+          <div class="bg-white border border-slate-200 rounded-2xl p-3">
+            <h3 class="text-xs font-bold text-slate-800 mb-2">Cobertura dos Bairros de Canoinhas</h3>
+            <div id="bairrosChecklist" class="grid grid-cols-2 gap-1.5 text-xs">
+              <!-- Preenchido via JS -->
+            </div>
+            <div class="mt-3 pt-2 border-t border-slate-100 flex justify-between items-center text-xs">
+              <span class="text-slate-500">Extensão total mapeada:</span>
+              <span id="totalKmCiclovia" class="font-bold text-blue-700">2.45 km</span>
+            </div>
+          </div>
+        </section>
+
+        <!-- ==================== MISSÃO 2: INTEGRAÇÃO INTERMODAL ==================== -->
+        <section id="panel-2" class="hidden space-y-4">
+          <div class="bg-indigo-50 border border-indigo-200 rounded-2xl p-3.5">
+            <div class="flex items-center justify-between mb-1">
+              <span class="text-[11px] font-bold uppercase tracking-wider text-indigo-700">Desafio 02 • Intermodalidade</span>
+              <span id="badge-m2" class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800">Em andamento</span>
+            </div>
+            <h2 class="text-base font-bold text-slate-900">Hubs Intermodais & Pontos de Embarque</h2>
+            <p class="text-xs text-slate-600 mt-1 leading-relaxed">
+              Integre o transporte ativo (bicicletas) ao transporte coletivo e individual. Adicione no mapa <strong>Pontos de Ônibus com Bicicletário</strong>, <strong>Pontos de Táxi</strong> e <strong>Pontos de Encontro para Carros de Aplicativo</strong>.
+            </p>
+          </div>
+
+          <div class="space-y-2">
+            <label class="text-xs font-bold text-slate-700 uppercase tracking-wide">Selecione o Modal para Inserir no Mapa:</label>
+            <div class="grid grid-cols-1 gap-2">
+              <button onclick="setTool('add_bus')" id="tool-add_bus" class="tool-btn p-2.5 rounded-xl border border-slate-200 hover:border-blue-600 bg-white flex items-center justify-between transition cursor-pointer">
+                <div class="flex items-center gap-2.5">
+                  <span class="text-lg">🚌</span>
+                  <div class="text-left">
+                    <div class="text-xs font-bold text-slate-800">Ponto de Ônibus + Paraciclo</div>
+                    <div class="text-[11px] text-slate-500">Integração linha urbana/bairros com bikes</div>
+                  </div>
+                </div>
+                <span class="text-[11px] font-semibold text-blue-600">+ Inserir</span>
+              </button>
+
+              <button onclick="setTool('add_taxi')" id="tool-add_taxi" class="tool-btn p-2.5 rounded-xl border border-slate-200 hover:border-amber-500 bg-white flex items-center justify-between transition cursor-pointer">
+                <div class="flex items-center gap-2.5">
+                  <span class="text-lg">🚕</span>
+                  <div class="text-left">
+                    <div class="text-xs font-bold text-slate-800">Ponto Oficial de Táxi</div>
+                    <div class="text-[11px] text-slate-500">Conexão rápida em áreas comerciais e saúde</div>
+                  </div>
+                </div>
+                <span class="text-[11px] font-semibold text-amber-600">+ Inserir</span>
+              </button>
+
+              <button onclick="setTool('add_app')" id="tool-add_app" class="tool-btn p-2.5 rounded-xl border border-slate-200 hover:border-purple-600 bg-white flex items-center justify-between transition cursor-pointer">
+                <div class="flex items-center gap-2.5">
+                  <span class="text-lg">📱</span>
+                  <div class="text-left">
+                    <div class="text-xs font-bold text-slate-800">Ponto de Encontro App (Uber/99/Local)</div>
+                    <div class="text-[11px] text-slate-500">Baia segura de embarque sem travar o trânsito</div>
+                  </div>
+                </div>
+                <span class="text-[11px] font-semibold text-purple-600">+ Inserir</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="bg-slate-50 border border-slate-200 rounded-2xl p-3 space-y-2">
+            <label class="block text-[11px] font-semibold text-slate-700">Nome / Referência do Ponto Intermodal:</label>
+            <input type="text" id="inputModalNome" placeholder="Ex: Hub Praça Oswaldo de Oliveira / Terminal Senac" class="w-full px-3 py-2 text-xs bg-white border border-slate-300 rounded-xl focus:outline-none focus:border-indigo-500" />
+            <p class="text-[11px] text-slate-500">Dica: Após escolher o botão acima, clique no local exato do mapa onde o ponto deve funcionar.</p>
+          </div>
+
+          <!-- Lista de Pontos Intermodais Cadastrados -->
+          <div class="bg-white border border-slate-200 rounded-2xl p-3">
+            <h3 class="text-xs font-bold text-slate-800 mb-2">Pontos Intermodais Ativos (<span id="countIntermodal">0</span>)</h3>
+            <ul id="listaIntermodal" class="space-y-1.5 text-xs max-h-40 overflow-y-auto">
+              <!-- Preenchido via JS -->
+            </ul>
+          </div>
+        </section>
+
+        <!-- ==================== MISSÃO 3: CÁLCULO DE FRETE BIKE E CICLOMOTOR ==================== -->
+        <section id="panel-3" class="hidden space-y-4">
+          <div class="bg-emerald-50 border border-emerald-200 rounded-2xl p-3.5">
+            <div class="flex items-center justify-between mb-1">
+              <span class="text-[11px] font-bold uppercase tracking-wider text-emerald-700">Desafio 03 • Logística & Tarifação</span>
+              <span id="badge-m3" class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800">Simulador Ativo</span>
+            </div>
+            <h2 class="text-base font-bold text-slate-900">Calculadora de Entregas: Bike & Ciclomotor Elétrico</h2>
+            <p class="text-xs text-slate-600 mt-1 leading-relaxed">
+              Calcule distância real, tempo estimado, emissão de CO₂ evitada e preço justo do frete entre estabelecimentos e clientes em Canoinhas.
+            </p>
+          </div>
+
+          <!-- Seleção de Origem e Destino -->
+          <div class="bg-white border border-slate-200 rounded-2xl p-3.5 space-y-3">
+            <div>
+              <label class="block text-[11px] font-bold text-slate-700 mb-1">1. Origem (Estabelecimento / Polo):</label>
+              <select id="calcOrigem" onchange="calcularRotaEntrega()" class="w-full px-2.5 py-2 text-xs bg-slate-50 border border-slate-300 rounded-xl focus:outline-none focus:border-emerald-500">
+                <!-- Preenchido via JS -->
+              </select>
+            </div>
+
+            <div>
+              <label class="block text-[11px] font-bold text-slate-700 mb-1">2. Destino (Bairro ou Clique no Mapa):</label>
+              <div class="flex gap-1.5">
+                <select id="calcDestino" onchange="calcularRotaEntrega()" class="flex-1 px-2.5 py-2 text-xs bg-slate-50 border border-slate-300 rounded-xl focus:outline-none focus:border-emerald-500">
+                  <!-- Preenchido via JS -->
+                </select>
+                <button onclick="setTool('set_delivery_dest')" id="tool-set_delivery_dest" class="tool-btn px-2.5 py-2 bg-emerald-100 hover:bg-emerald-200 text-emerald-800 text-[11px] font-bold rounded-xl cursor-pointer whitespace-nowrap" title="Clicar no mapa para definir o cliente">
+                  📍 No Mapa
+                </button>
+              </div>
+            </div>
+
+            <!-- Modal de Entrega -->
+            <div>
+              <label class="block text-[11px] font-bold text-slate-700 mb-1">3. Veículo de Entrega Sustentável:</label>
+              <div class="grid grid-cols-2 gap-2">
+                <label class="cursor-pointer">
+                  <input type="radio" name="modalEntrega" value="bike" checked onchange="calcularRotaEntrega()" class="peer sr-only" />
+                  <div class="p-2.5 rounded-xl border border-slate-200 peer-checked:border-emerald-600 peer-checked:bg-emerald-50 transition">
+                    <div class="text-xs font-bold text-slate-800">🚲 Bicicleta Cargo</div>
+                    <div class="text-[10px] text-slate-500">Base R$ 4,50 + R$ 1,40/km</div>
+                  </div>
+                </label>
+                <label class="cursor-pointer">
+                  <input type="radio" name="modalEntrega" value="ciclomotor" onchange="calcularRotaEntrega()" class="peer sr-only" />
+                  <div class="p-2.5 rounded-xl border border-slate-200 peer-checked:border-blue-600 peer-checked:bg-blue-50 transition">
+                    <div class="text-xs font-bold text-slate-800">🛵 Ciclomotor Elétrico</div>
+                    <div class="text-[10px] text-slate-500">Base R$ 6,00 + R$ 1,85/km</div>
+                  </div>
+                </label>
+              </div>
+            </div>
+
+            <!-- Parâmetros Editáveis pelos Alunos -->
+            <div class="grid grid-cols-2 gap-2 pt-1">
+              <div>
+                <label class="block text-[10px] font-semibold text-slate-500">Taxa Base (R$)</label>
+                <input type="number" id="tarifaBase" value="6.00" step="0.50" onchange="calcularRotaEntrega()" class="w-full px-2 py-1 text-xs border border-slate-300 rounded-lg" />
+              </div>
+              <div>
+                <label class="block text-[10px] font-semibold text-slate-500">Valor por Km (R$)</label>
+                <input type="number" id="tarifaKm" value="1.85" step="0.10" onchange="calcularRotaEntrega()" class="w-full px-2 py-1 text-xs border border-slate-300 rounded-lg" />
+              </div>
+            </div>
+          </div>
+
+          <!-- Resultado da Simulação Logística -->
+          <div id="resultadoFreteCard" class="bg-slate-900 text-white rounded-2xl p-4 space-y-3 shadow-md">
+            <div class="flex items-center justify-between border-b border-slate-700 pb-2">
+              <span class="text-xs text-slate-300 font-medium">Orçamento da Entrega</span>
+              <span id="resModalBadge" class="text-[11px] bg-emerald-500/20 text-emerald-300 px-2 py-0.5 rounded-full font-semibold">Bicicleta Cargo</span>
+            </div>
+            <div class="grid grid-cols-3 gap-2 text-center">
+              <div class="bg-slate-800 p-2 rounded-xl">
+                <div class="text-[10px] text-slate-400">Distância</div>
+                <div id="resDistancia" class="text-sm font-extrabold text-white">0.0 km</div>
+              </div>
+              <div class="bg-slate-800 p-2 rounded-xl">
+                <div class="text-[10px] text-slate-400">Tempo Est.</div>
+                <div id="resTempo" class="text-sm font-extrabold text-amber-400">0 min</div>
+              </div>
+              <div class="bg-slate-800 p-2 rounded-xl">
+                <div class="text-[10px] text-slate-400">Valor Frete</div>
+                <div id="resPreco" class="text-sm font-extrabold text-emerald-400">R$ 0,00</div>
+              </div>
+            </div>
+            <div class="flex items-center justify-between text-[11px] text-slate-300 pt-1">
+              <span>🌱 Economia vs. Moto à Combustão:</span>
+              <span id="resCo2" class="font-bold text-emerald-400">0.00 kg CO₂</span>
+            </div>
+            <button onclick="registrarSimulacaoFrete()" class="w-full py-2 bg-emerald-500 hover:bg-emerald-600 text-slate-950 font-bold text-xs rounded-xl transition cursor-pointer">
+              ✓ Validar Cálculo no Plano da Equipe (+15 pts)
+            </button>
+          </div>
+        </section>
+
+        <!-- ==================== MISSÃO 4: POLOS GASTRONÔMICOS E CICLOMOTORES ELÉTRICOS ==================== -->
+        <section id="panel-4" class="hidden space-y-4">
+          <div class="bg-amber-50 border border-amber-200 rounded-2xl p-3.5">
+            <div class="flex items-center justify-between mb-1">
+              <span class="text-[11px] font-bold uppercase tracking-wider text-amber-800">Desafio 04 • Gastronomia & Frota Verde</span>
+              <span id="badge-m4" class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800">Em andamento</span>
+            </div>
+            <h2 class="text-base font-bold text-slate-900">Rede Gastronômica para Ciclomotores Elétricos</h2>
+            <p class="text-xs text-slate-600 mt-1 leading-relaxed">
+              Mapeie lanchonetes, trailers de comida rápida, padarias e restaurantes de Canoinhas aptos a operar com entregas limpas via ciclomotores elétricos e mochilas térmicas adequadas.
+            </p>
+          </div>
+
+          <!-- Cadastro Rápido de Novo Estabelecimento no Mapa -->
+          <div class="bg-white border border-slate-200 rounded-2xl p-3 space-y-2.5">
+            <h3 class="text-xs font-bold text-slate-800">Cadastrar Novo Estabelecimento no Mapa</h3>
+            <input type="text" id="foodNome" placeholder="Nome (ex: Trailer do Calçadão / Lanchonete Araucária)" class="w-full px-3 py-2 text-xs bg-slate-50 border border-slate-300 rounded-xl focus:outline-none focus:border-amber-500" />
+            <div class="grid grid-cols-2 gap-2">
+              <select id="foodCategoria" class="px-2.5 py-2 text-xs bg-slate-50 border border-slate-300 rounded-xl">
+                <option value="Lanchonete">🍔 Lanchonete</option>
+                <option value="Trailer / Food Truck">🚚 Trailer Comida Rápida</option>
+                <option value="Restaurante">🍽️ Restaurante</option>
+                <option value="Padaria / Café">🥐 Padaria / Confeitaria</option>
+              </select>
+              <select id="foodEmbalagem" class="px-2.5 py-2 text-xs bg-slate-50 border border-slate-300 rounded-xl">
+                <option value="Bag Térmica 45L">Bag Térmica 45L</option>
+                <option value="Baú Isotérmico">Baú Isotérmico</option>
+                <option value="Embalagem Sustentável">Embalagem Eco</option>
+              </select>
+            </div>
+            <button onclick="setTool('add_food')" id="tool-add_food" class="tool-btn w-full py-2 bg-amber-500 hover:bg-amber-600 text-white font-bold text-xs rounded-xl transition cursor-pointer">
+              📍 Ativar Clique no Mapa para Posicionar
+            </button>
+          </div>
+
+          <!-- Lista dos Estabelecimentos Mapeados -->
+          <div class="bg-white border border-slate-200 rounded-2xl p-3">
+            <div class="flex items-center justify-between mb-2">
+              <h3 class="text-xs font-bold text-slate-800">Estabelecimentos Integrados (<span id="countFood">0</span>)</h3>
+              <span class="text-[11px] text-emerald-700 font-semibold">Raio ideal: até 4.5 km</span>
+            </div>
+            <div id="listaFood" class="space-y-2 max-h-48 overflow-y-auto">
+              <!-- Preenchido via JS -->
+            </div>
+          </div>
+        </section>
+
+      </div>
+
+      <!-- Rodapé do Painel Lateral com Legenda Rápida -->
+      <div class="bg-slate-50 border-t border-slate-200 px-4 py-2.5 text-[11px] text-slate-600 flex flex-wrap items-center justify-between gap-2 shrink-0">
+        <div class="flex items-center gap-3">
+          <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-emerald-600 inline-block"></span> Ciclovia</span>
+          <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-amber-500 inline-block"></span> Calçada</span>
+          <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-blue-600 inline-block"></span> Intermodal</span>
+          <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-rose-600 inline-block"></span> Gastro</span>
+        </div>
+        <button onclick="resetDemoData()" class="text-slate-400 hover:text-red-600 underline cursor-pointer">Resetar</button>
+      </div>
+    </aside>
+
+    <!-- Área do Mapa Interativo -->
+    <section class="flex-1 relative h-[52%] lg:h-full">
+      <div id="map"></div>
+
+      <!-- Barra Flutuante de Controle de Camadas no Mapa -->
+      <div class="absolute top-3 right-3 z-20 bg-white/95 backdrop-blur-sm border border-slate-200 rounded-2xl shadow-lg p-2.5 space-y-1.5 text-xs max-w-[210px]">
+        <div class="font-bold text-slate-800 text-[11px] uppercase tracking-wider px-1">Camadas do Plano</div>
+        <label class="flex items-center gap-2 px-1 py-0.5 hover:bg-slate-100 rounded cursor-pointer">
+          <input type="checkbox" checked onchange="toggleLayer('ciclovias', this.checked)" class="rounded text-blue-600" />
+          <span>Ciclovias & Ciclofaixas</span>
+        </label>
+        <label class="flex items-center gap-2 px-1 py-0.5 hover:bg-slate-100 rounded cursor-pointer">
+          <input type="checkbox" checked onchange="toggleLayer('sinalizacao', this.checked)" class="rounded text-blue-600" />
+          <span>Semáforos & Placas</span>
+        </label>
+        <label class="flex items-center gap-2 px-1 py-0.5 hover:bg-slate-100 rounded cursor-pointer">
+          <input type="checkbox" checked onchange="toggleLayer('intermodal', this.checked)" class="rounded text-blue-600" />
+          <span>Ônibus, Táxi & Apps</span>
+        </label>
+        <label class="flex items-center gap-2 px-1 py-0.5 hover:bg-slate-100 rounded cursor-pointer">
+          <input type="checkbox" checked onchange="toggleLayer('gastronomia', this.checked)" class="rounded text-blue-600" />
+          <span>Polos Gastronômicos</span>
+        </label>
+      </div>
+
+      <!-- Indicador Flutuante da Ferramenta Ativa -->
+      <div id="activeToolBanner" class="absolute bottom-4 left-1/2 -translate-x-1/2 z-20 bg-slate-900/90 text-white px-4 py-2 rounded-full text-xs font-medium shadow-lg flex items-center gap-2 pointer-events-none">
+        <span class="w-2 h-2 rounded-full bg-amber-400 animate-ping"></span>
+        <span id="activeToolLabel">Modo Ativo: Desenhar Ciclovia Exclusiva (Clique no mapa)</span>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Modal de Exportação / Relatório da Equipe -->
+  <div id="exportModal" class="hidden fixed inset-0 bg-slate-950/60 backdrop-blur-xs z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-xl w-full p-5 shadow-2xl space-y-4">
+      <div class="flex items-center justify-between border-b border-slate-200 pb-3">
+        <div>
+          <h3 class="text-base font-bold text-slate-900">Relatório Técnico do Projeto — Senac Canoinhas</h3>
+          <p class="text-xs text-slate-500">Resumo consolidado das entregas da equipe para apresentação à banca</p>
+        </div>
+        <button onclick="closeExportModal()" class="text-slate-400 hover:text-slate-700 font-bold text-lg cursor-pointer">✕</button>
+      </div>
+      <div id="exportSummaryContent" class="bg-slate-50 border border-slate-200 rounded-xl p-3.5 text-xs space-y-2 max-h-72 overflow-y-auto font-mono text-slate-700">
+        <!-- Gerado dinamicamente -->
+      </div>
+      <div class="flex justify-end gap-2">
+        <button onclick="copyReportText()" class="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold rounded-xl cursor-pointer">Copiar Relatório</button>
+        <button onclick="closeExportModal()" class="px-4 py-2 bg-slate-200 hover:bg-slate-300 text-slate-800 text-xs font-bold rounded-xl cursor-pointer">Fechar</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================================
+    // 1. DADOS GEOGRÁFICOS REAIS DE CANOINHAS - SC
+    // =========================================================================
+    const CANOINHAS_CENTER = [-26.1767, -50.3900];
+
+    // Bairros principais de Canoinhas para o plano de conectividade
+    const BAIRROS_CANOINHAS = [
+      { id: 'centro', nome: 'Centro', coords: [-26.1767, -50.3900], conectado: true },
+      { id: 'campo_agua_verde', nome: "Campo d'Água Verde", coords: [-26.1835, -50.3715], conectado: true },
+      { id: 'tricolin', nome: 'Tricolin', coords: [-26.1670, -50.3820], conectado: false },
+      { id: 'sossego', nome: 'Sossego', coords: [-26.1885, -50.3980], conectado: false },
+      { id: 'alto_palmeiras', nome: 'Alto das Palmeiras', coords: [-26.1710, -50.4060], conectado: false },
+      { id: 'industrial', nome: 'Industrial / Piedade', coords: [-26.1930, -50.3620], conectado: false }
+    ];
+
+    // Estado inicial da aplicação
+    let appState = {
+      activeMission: 1,
+      activeTool: 'draw_ciclovia',
+      currentRoutePoints: [],
+      currentPolyline: null,
+      ciclovias: [
+        {
+          id: 'ciclo-inicial-1',
+          tipo: 'ciclovia',
+          nome: 'Eixo Av. Expedicionários / Senac',
+          pontos: [
+            [-26.1768, -50.3925],
+            [-26.1782, -50.3860],
+            [-26.1815, -50.3785],
+            [-26.1835, -50.3715]
+          ],
+          km: 2.45
+        }
+      ],
+      sinalizacoes: [
+        { id: 'sem-1', tipo: 'semaforo', coords: [-26.1775, -50.3895], info: 'Semáforo Ciclista (20s verdes) - Cruzamento Central' },
+        { id: 'plc-1', tipo: 'placa', coords: [-26.1815, -50.3785], info: 'Placa R-34: Circulação Exclusiva de Ciclistas' }
+      ],
+      intermodais: [
+        { id: 'int-1', modal: 'bus', nome: 'Terminal Urbano Central + Paraciclo Coberto', coords: [-26.1762, -50.3912] },
+        { id: 'int-2', modal: 'taxi', nome: 'Ponto de Táxi Praça Oswaldo de Oliveira', coords: [-26.1774, -50.3904] },
+        { id: 'int-3', modal: 'app', nome: 'Baia Segura App - Senac Canoinhas', coords: [-26.1790, -50.3850] }
+      ],
+      gastronomia: [
+        { id: 'food-1', nome: 'Lanchonete & Café Praça Central', categoria: 'Lanchonete', embalagem: 'Bag Térmica 45L', coords: [-26.1765, -50.3892] },
+        { id: 'food-2', nome: 'Trailer Express Av. Expedicionários', categoria: 'Trailer / Food Truck', embalagem: 'Baú Isotérmico', coords: [-26.1802, -50.3818] },
+        { id: 'food-3', nome: 'Restaurante Sabores do Planalto', categoria: 'Restaurante', embalagem: 'Embalagem Eco', coords: [-26.1750, -50.3935] },
+        { id: 'food-4', nome: "Padaria & Confeitaria Campo d'Água Verde", categoria: 'Padaria / Confeitaria', embalagem: 'Bag Térmica 45L', coords: [-26.1830, -50.3730] }
+      ],
+      deliveryOriginCoords: [-26.1765, -50.3892],
+      deliveryDestCoords: [-26.1835, -50.3715],
+      freteValidado: false
+    };
+
+    // =========================================================================
+    // 2. INICIALIZAÇÃO DO MAPA LEAFLET (CENTRADO EM CANOINHAS - SC)
+    // =========================================================================
+    const map = L.map('map', {
+      zoomControl: true
+    }).setView(CANOINHAS_CENTER, 14);
+
+    // Camada de mapa limpo estilo Google Maps / Urbano
+    L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', {
+      attribution: '&copy; OpenStreetMap &copy; CARTO | Senac Canoinhas',
+      maxZoom: 19
+    }).addTo(map);
+
+    // Grupos de camadas para alternância
+    const layers = {
+      bairros: L.layerGroup().addTo(map),
+      ciclovias: L.layerGroup().addTo(map),
+      sinalizacao: L.layerGroup().addTo(map),
+      intermodal: L.layerGroup().addTo(map),
+      gastronomia: L.layerGroup().addTo(map),
+      deliveryRoute: L.layerGroup().addTo(map)
+    };
+
+    // Função auxiliar para criar ícones em emoji/badge
+    function createBadgeIcon(emoji, bgColor) {
+      return L.divIcon({
+        className: 'custom-div-icon',
+        html: `<div style="background:${bgColor}; width:30px; height:30px; border-radius:50%; display:flex; align-items:center; justify-content:center; color:white; font-size:15px; border:2px solid white; box-shadow:0 2px 6px rgba(0,0,0,0.35);">${emoji}</div>`,
+        iconSize: [30, 30],
+        iconAnchor: [15, 15]
+      });
+    }
+
+    // Cálculo de distância Haversine em km
+    function calcDistanceKm(coord1, coord2) {
+      const R = 6371;
+      const dLat = (coord2[0] - coord1[0]) * Math.PI / 180;
+      const dLon = (coord2[1] - coord1[1]) * Math.PI / 180;
+      const a = Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+                Math.cos(coord1[0] * Math.PI / 180) * Math.cos(coord2[0] * Math.PI / 180) *
+                Math.sin(dLon / 2) * Math.sin(dLon / 2);
+      const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+      // Fator de tortuosidade urbana (1.25x) para aproximar distância real de ruas
+      return R * c * 1.25;
+    }
+
+    // =========================================================================
+    // 3. RENDERIZAÇÃO DE ELEMENTOS NO MAPA E UI
+    // =========================================================================
+    function renderAllMapLayers() {
+      layers.bairros.clearLayers();
+      layers.ciclovias.clearLayers();
+      layers.sinalizacao.clearLayers();
+      layers.intermodal.clearLayers();
+      layers.gastronomia.clearLayers();
+
+      // Marcadores sutis dos Bairros de Canoinhas
+      BAIRROS_CANOINHAS.forEach(b => {
+        const badge = L.divIcon({
+          className: 'custom-div-icon',
+          html: `<div style="background:rgba(15,23,42,0.78); color:#fff; padding:2px 8px; border-radius:999px; font-size:10px; font-weight:700; white-space:nowrap; border:1px solid rgba(255,255,255,0.4);">${b.nome}</div>`,
+          iconSize: [110, 20],
+          iconAnchor: [55, 10]
+        });
+        L.marker(b.coords, { icon: badge, interactive: false }).addTo(layers.bairros);
+      });
+
+      // Renderizar Ciclovias e Ciclofaixas na Calçada
+      let totalKm = 0;
+      appState.ciclovias.forEach(c => {
+        totalKm += c.km;
+        const isCalcada = c.tipo === 'calcada';
+        const line = L.polyline(c.pontos, {
+          color: isCalcada ? '#f59e0b' : '#059669',
+          weight: isCalcada ? 5 : 6,
+          dashArray: isCalcada ? '8, 8' : null,
+          opacity: 0.9
+        }).addTo(layers.ciclovias);
+
+        line.bindPopup(`
+          <div class="text-xs">
+            <strong class="text-slate-900">${c.nome}</strong><br/>
+            <span class="text-slate-600">Tipo: ${isCalcada ? 'Ciclofaixa na Calçada' : 'Ciclovia Exclusiva'}</span><br/>
+            <span class="font-semibold text-blue-700">Extensão: ${c.km.toFixed(2)} km</span>
+          </div>
+        `);
+      });
+      document.getElementById('totalKmCiclovia').textContent = `${totalKm.toFixed(2)} km`;
+
+      // Renderizar Semáforos e Placas
+      appState.sinalizacoes.forEach(s => {
+        const icon = s.tipo === 'semaforo'
+          ? createBadgeIcon('🚦', '#dc2626')
+          : createBadgeIcon('🛑', '#4f46e5');
+        L.marker(s.coords, { icon })
+          .bindPopup(`<div class="text-xs font-semibold">${s.info}</div>`)
+          .addTo(layers.sinalizacao);
+      });
+
+      // Renderizar Pontos Intermodais
+      appState.intermodais.forEach(item => {
+        let emoji = '🚌', color = '#2563eb', tipoLabel = 'Ônibus + Paraciclo';
+        if (item.modal === 'taxi') { emoji = '🚕'; color = '#d97706'; tipoLabel = 'Ponto de Táxi'; }
+        if (item.modal === 'app') { emoji = '📱'; color = '#7c3aed'; tipoLabel = 'Encontro App'; }
+
+        L.marker(item.coords, { icon: createBadgeIcon(emoji, color) })
+          .bindPopup(`<div class="text-xs"><strong>${item.nome}</strong><br/><span class="text-slate-500">${tipoLabel}</span></div>`)
+          .addTo(layers.intermodal);
+      });
+
+      // Renderizar Estabelecimentos Gastronômicos
+      appState.gastronomia.forEach(f => {
+        L.marker(f.coords, { icon: createBadgeIcon('🍔', '#e11d48') })
+          .bindPopup(`
+            <div class="text-xs">
+              <strong>${f.nome}</strong><br/>
+              <span>Categoria: ${f.categoria}</span><br/>
+              <span class="text-emerald-700 font-semibold">Logística: ${f.embalagem}</span>
+            </div>
+          `)
+          .addTo(layers.gastronomia);
+      });
+
+      updateChecklistsAndLists();
+      updateScore();
+    }
+
+    function updateChecklistsAndLists() {
+      // 1. Verificar quais bairros estão próximos (< 650m) de algum ponto de ciclovia
+      const checklistEl = document.getElementById('bairrosChecklist');
+      checklistEl.innerHTML = '';
+      BAIRROS_CANOINHAS.forEach(bairro => {
+        let isConnected = false;
+        appState.ciclovias.forEach(c => {
+          c.pontos.forEach(pt => {
+            if (calcDistanceKm(bairro.coords, pt) <= 0.75) {
+              isConnected = true;
+            }
+          });
+        });
+        bairro.conectado = isConnected;
+
+        checklistEl.innerHTML += `
+          <div class="flex items-center gap-1.5 px-2 py-1 rounded-lg ${isConnected ? 'bg-emerald-50 text-emerald-800 border border-emerald-200' : 'bg-slate-50 text-slate-500 border border-slate-200'}">
+            <span>${isConnected ? '✅' : '⬜'}</span>
+            <span class="truncate font-medium">${bairro.nome}</span>
+          </div>
+        `;
+      });
+
+      // 2. Lista Intermodal
+      const listaInt = document.getElementById('listaIntermodal');
+      document.getElementById('countIntermodal').textContent = appState.intermodais.length;
+      listaInt.innerHTML = appState.intermodais.map(i => {
+        const badge = i.modal === 'bus' ? '🚌 Ônibus' : i.modal === 'taxi' ? '🚕 Táxi' : '📱 App';
+        return `<li class="flex items-center justify-between bg-slate-50 px-2.5 py-1.5 rounded-lg border border-slate-200">
+          <span class="font-medium text-slate-800 truncate pr-2">${i.nome}</span>
+          <span class="text-[10px] font-bold px-2 py-0.5 rounded bg-white border border-slate-200 shrink-0">${badge}</span>
+        </li>`;
+      }).join('');
+
+      // 3. Lista Gastronomia e Select de Origem da Calculadora
+      const listaFood = document.getElementById('listaFood');
+      const selectOrigem = document.getElementById('calcOrigem');
+      document.getElementById('countFood').textContent = appState.gastronomia.length;
+
+      listaFood.innerHTML = appState.gastronomia.map(f => `
+        <div class="bg-slate-50 border border-slate-200 rounded-xl p-2 flex items-center justify-between gap-2">
+          <div>
+            <div class="text-xs font-bold text-slate-800">${f.nome}</div>
+            <div class="text-[10px] text-slate-500">${f.categoria} • ${f.embalagem}</div>
+          </div>
+          <button onclick="focusCoords(${f.coords[0]}, ${f.coords[1]})" class="text-[11px] text-blue-600 hover:underline font-semibold shrink-0 cursor-pointer">Ver</button>
+        </div>
+      `).join('');
+
+      selectOrigem.innerHTML = appState.gastronomia.map((f, idx) =>
+        `<option value="${idx}">${f.nome} (${f.categoria})</option>`
+      ).join('');
+
+      const selectDestino = document.getElementById('calcDestino');
+      selectDestino.innerHTML = BAIRROS_CANOINHAS.map((b, idx) =>
+        `<option value="${idx}" ${idx === 1 ? 'selected' : ''}>Bairro ${b.nome}</option>`
+      ).join('') + `<option value="custom">📍 Ponto Personalizado no Mapa</option>`;
+    }
+
+    // =========================================================================
+    // 4. INTERAÇÃO COM O MAPA (CLIQUE PARA DESENHAR E POSICIONAR ELEMENTOS)
+    // =========================================================================
+    map.on('click', function(e) {
+      const latlng = [e.latlng.lat, e.latlng.lng];
+      const tool = appState.activeTool;
+
+      if (tool === 'draw_ciclovia' || tool === 'draw_calcada') {
+        appState.currentRoutePoints.push(latlng);
+        if (appState.currentPolyline) {
+          map.removeLayer(appState.currentPolyline);
+        }
+        const isCalcada = tool === 'draw_calcada';
+        appState.currentPolyline = L.polyline(appState.currentRoutePoints, {
+          color: isCalcada ? '#f59e0b' : '#059669',
+          weight: 5,
+          dashArray: '6, 6'
+        }).addTo(map);
+
+        document.getElementById('drawingStatus').textContent =
+          `${appState.currentRoutePoints.length} ponto(s) marcados. Clique em "Concluir Trecho".`;
+      }
+      else if (tool === 'add_semaforo') {
+        const tempo = document.getElementById('inputSemaforoTempo').value || 18;
+        appState.sinalizacoes.push({
+          id: 'sem-' + Date.now(),
+          tipo: 'semaforo',
+          coords: latlng,
+          info: `Semáforo Ciclista (${tempo}s de travessia segura)`
+        });
+        renderAllMapLayers();
+        showToast(`Semáforo com tempo de ${tempo}s adicionado!`);
+      }
+      else if (tool === 'add_placa') {
+        const placa = document.getElementById('selectPlacaTipo').value;
+        appState.sinalizacoes.push({
+          id: 'plc-' + Date.now(),
+          tipo: 'placa',
+          coords: latlng,
+          info: `Sinalização Viária: ${placa}`
+        });
+        renderAllMapLayers();
+        showToast(`Placa ${placa.split(' ')[0]} instalada no mapa!`);
+      }
+      else if (tool === 'add_bus' || tool === 'add_taxi' || tool === 'add_app') {
+        const modalType = tool.replace('add_', '');
+        const customName = document.getElementById('inputModalNome').value.trim();
+        const defaultNames = {
+          bus: 'Ponto de Ônibus Integrado + Bicicletário',
+          taxi: 'Ponto de Táxi Regional',
+          app: 'Ponto de Embarque Carro de Aplicativo'
+        };
+        appState.intermodais.push({
+          id: 'int-' + Date.now(),
+          modal: modalType,
+          nome: customName || defaultNames[modalType],
+          coords: latlng
+        });
+        document.getElementById('inputModalNome').value = '';
+        renderAllMapLayers();
+        showToast('Ponto de integração intermodal registrado!');
+      }
+      else if (tool === 'add_food') {
+        const nome = document.getElementById('foodNome').value.trim() || 'Estabelecimento Parceiro Canoinhas';
+        const categoria = document.getElementById('foodCategoria').value;
+        const embalagem = document.getElementById('foodEmbalagem').value;
+        appState.gastronomia.push({
+          id: 'food-' + Date.now(),
+          nome,
+          categoria,
+          embalagem,
+          coords: latlng
+        });
+        document.getElementById('foodNome').value = '';
+        renderAllMapLayers();
+        showToast(`"${nome}" integrado à rede de ciclomotores elétricos!`);
+      }
+      else if (tool === 'set_delivery_dest') {
+        appState.deliveryDestCoords = latlng;
+        document.getElementById('calcDestino').value = 'custom';
+        calcularRotaEntrega(true);
+        showToast('Destino do cliente atualizado no mapa!');
+      }
+    });
+
+    function finishCurrentRoute() {
+      if (appState.currentRoutePoints.length < 2) {
+        showToast('Marque pelo menos 2 pontos no mapa para criar o trecho.');
+        return;
+      }
+      let km = 0;
+      for (let i = 0; i < appState.currentRoutePoints.length - 1; i++) {
+        km += calcDistanceKm(appState.currentRoutePoints[i], appState.currentRoutePoints[i + 1]);
+      }
+      const isCalcada = appState.activeTool === 'draw_calcada';
+      appState.ciclovias.push({
+        id: 'ciclo-' + Date.now(),
+        tipo: isCalcada ? 'calcada' : 'ciclovia',
+        nome: isCalcada
+          ? `Ciclofaixa Compartilhada na Calçada #${appState.ciclovias.length + 1}`
+          : `Ciclovia Projetada #${appState.ciclovias.length + 1}`,
+        pontos: [...appState.currentRoutePoints],
+        km: km
+      });
+
+      cancelCurrentRoute();
+      renderAllMapLayers();
+      showToast(`Trecho concluído (${km.toFixed(2)} km) e conectado ao plano!`);
+    }
+
+    function cancelCurrentRoute() {
+      appState.currentRoutePoints = [];
+      if (appState.currentPolyline) {
+        map.removeLayer(appState.currentPolyline);
+        appState.currentPolyline = null;
+      }
+      document.getElementById('drawingStatus').textContent = 'Clique no mapa para iniciar um trecho...';
+    }
+
+    // =========================================================================
+    // 5. CALCULADORA DE ENTREGAS (BICICLETA & CICLOMOTOR ELÉTRICO)
+    // =========================================================================
+    function calcularRotaEntrega(useCustomDest = false) {
+      const origemIdx = document.getElementById('calcOrigem').value || 0;
+      const destinoVal = document.getElementById('calcDestino').value;
+      const modal = document.querySelector('input[name="modalEntrega"]:checked').value;
+
+      // Ajustar tarifas padrão conforme veículo se usuário não alterou manualmente
+      const baseInput = document.getElementById('tarifaBase');
+      const kmInput = document.getElementById('tarifaKm');
+      if (modal === 'bike' && parseFloat(baseInput.value) === 6.00) {
+        baseInput.value = '4.50';
+        kmInput.value = '1.40';
+      } else if (modal === 'ciclomotor' && parseFloat(baseInput.value) === 4.50) {
+        baseInput.value = '6.00';
+        kmInput.value = '1.85';
+      }
+
+      const origemObj = appState.gastronomia[origemIdx] || appState.gastronomia[0];
+      appState.deliveryOriginCoords = origemObj.coords;
+
+      if (!useCustomDest && destinoVal !== 'custom') {
+        const destObj = BAIRROS_CANOINHAS[destinoVal] || BAIRROS_CANOINHAS[1];
+        appState.deliveryDestCoords = destObj.coords;
+      }
+
+      const distKm = calcDistanceKm(appState.deliveryOriginCoords, appState.deliveryDestCoords);
+      const velocidadeMediaKmh = modal === 'bike' ? 16 : 28; // Bike 16km/h vs Ciclomotor 28km/h
+      const tempoMin = Math.max(4, Math.round((distKm / velocidadeMediaKmh) * 60) + 3); // +3 min coleta/entrega
+
+      const taxaBase = parseFloat(baseInput.value) || 5.0;
+      const taxaKm = parseFloat(kmInput.value) || 1.5;
+      const precoTotal = taxaBase + (distKm * taxaKm);
+      const co2Evitado = distKm * 0.14; // ~140g CO2/km evitados comparado a moto a gasolina
+
+      // Atualizar UI
+      document.getElementById('resModalBadge').textContent = modal === 'bike' ? '🚲 Bicicleta Cargo' : '🛵 Ciclomotor Elétrico';
+      document.getElementById('resDistancia').textContent = `${distKm.toFixed(2)} km`;
+      document.getElementById('resTempo').textContent = `${tempoMin} min`;
+      document.getElementById('resPreco').textContent = `R$ ${precoTotal.toFixed(2).replace('.', ',')}`;
+      document.getElementById('resCo2').textContent = `${co2Evitado.toFixed(2)} kg CO₂`;
+
+      // Desenhar rota de entrega no mapa
+      layers.deliveryRoute.clearLayers();
+      L.polyline([appState.deliveryOriginCoords, appState.deliveryDestCoords], {
+        color: '#0ea5e9',
+        weight: 5,
+        dashArray: '10, 8'
+      }).addTo(layers.deliveryRoute);
+
+      L.marker(appState.deliveryDestCoords, {
+        icon: createBadgeIcon('🏠', '#0284c7')
+      }).bindPopup(`<div class="text-xs font-bold">Cliente Destino (${distKm.toFixed(2)} km)</div>`).addTo(layers.deliveryRoute);
+    }
+
+    function registrarSimulacaoFrete() {
+      appState.freteValidado = true;
+      updateScore();
+      showToast('Simulação logística validada com sucesso no plano da equipe!');
+    }
+
+    // =========================================================================
+    // 6. NAVEGAÇÃO DE ABAS, FERRAMENTAS E PONTUAÇÃO DO DESAFIO
+    // =========================================================================
+    function switchMission(num) {
+      appState.activeMission = num;
+      cancelCurrentRoute();
+
+      for (let i = 1; i <= 4; i++) {
+        const panel = document.getElementById(`panel-${i}`);
+        const tab = document.getElementById(`tab-${i}`);
+        if (i === num) {
+          panel.classList.remove('hidden');
+          tab.classList.remove('bg-slate-100', 'text-slate-700');
+          tab.classList.add('bg-blue-600', 'text-white', 'shadow-sm');
+        } else {
+          panel.classList.add('hidden');
+          tab.classList.remove('bg-blue-600', 'text-white', 'shadow-sm');
+          tab.classList.add('bg-slate-100', 'text-slate-700');
+        }
+      }
+
+      if (num === 1) setTool('draw_ciclovia');
+      if (num === 2) setTool('add_bus');
+      if (num === 3) {
+        setTool('set_delivery_dest');
+        calcularRotaEntrega();
+      }
+      if (num === 4) setTool('add_food');
+    }
+
+    function setTool(toolName) {
+      appState.activeTool = toolName;
+      const labels = {
+        draw_ciclovia: 'Desenhar Ciclovia Exclusiva (Clique nos pontos da via)',
+        draw_calcada: 'Indicar Ciclofaixa na Calçada (Clique nos pontos da calçada)',
+        add_semaforo: 'Instalar Semáforo com Tempo para Ciclistas (Clique no cruzamento)',
+        add_placa: 'Instalar Placa de Sinalização Viária (Clique na via)',
+        add_bus: 'Adicionar Ponto de Ônibus + Bicicletário (Clique no mapa)',
+        add_taxi: 'Adicionar Ponto de Táxi (Clique no mapa)',
+        add_app: 'Adicionar Ponto de Encontro Carro de App (Clique no mapa)',
+        set_delivery_dest: 'Definir Destino do Cliente para Cálculo de Frete (Clique no mapa)',
+        add_food: 'Cadastrar Lanchonete/Trailer/Restaurante (Clique no local exato)'
+      };
+      document.getElementById('activeToolLabel').textContent = `Modo Ativo: ${labels[toolName] || toolName}`;
+
+      // Destaque visual nos botões de ferramenta
+      document.querySelectorAll('.tool-btn').forEach(btn => {
+        btn.classList.remove('ring-2', 'ring-blue-500');
+      });
+      const activeBtn = document.getElementById(`tool-${toolName}`);
+      if (activeBtn) activeBtn.classList.add('ring-2', 'ring-blue-500');
+    }
+
+    function toggleLayer(layerKey, visible) {
+      if (visible) {
+        map.addLayer(layers[layerKey]);
+      } else {
+        map.removeLayer(layers[layerKey]);
+      }
+    }
+
+    function focusCoords(lat, lng) {
+      map.setView([lat, lng], 16);
+    }
+
+    function updateScore() {
+      let pts = 0;
+      // Missão 1 (até 35 pts)
+      const bairrosConectados = BAIRROS_CANOINHAS.filter(b => b.conectado).length;
+      pts += Math.min(20, bairrosConectados * 4);
+      pts += Math.min(15, appState.sinalizacoes.length * 5);
+
+      // Missão 2 (até 25 pts)
+      pts += Math.min(25, appState.intermodais.length * 5);
+
+      // Missão 3 (15 pts)
+      if (appState.freteValidado) pts += 15;
+
+      // Missão 4 (até 25 pts)
+      pts += Math.min(25, appState.gastronomia.length * 5);
+
+      pts = Math.min(100, pts);
+      document.getElementById('scoreDisplay').textContent = `${pts} / 100 pts`;
+    }
+
+    function showToast(msg) {
+      const banner = document.getElementById('toastBanner');
+      document.getElementById('toastText').textContent = msg;
+      banner.classList.remove('hidden');
+      clearTimeout(window.toastTimer);
+      window.toastTimer = setTimeout(hideToast, 4000);
+    }
+
+    function hideToast() {
+      document.getElementById('toastBanner').classList.add('hidden');
+    }
+
+    function openGoogleMapsExternal() {
+      window.open('https://www.google.com/maps/@-26.1767,-50.3900,14z', '_blank');
+    }
+
+    function exportProjectJSON() {
+      const conectados = BAIRROS_CANOINHAS.filter(b => b.conectado).map(b => b.nome).join(', ');
+      const totalKm = appState.ciclovias.reduce((acc, c) => acc + c.km, 0).toFixed(2);
+      const report = `PLANO DE MOBILIDADE E LOGÍSTICA SUSTENTÁVEL - CANOINHAS/SC
+Instituição: Senac Canoinhas - Oficina Jovens Talentos
+Pontuação Atingida: ${document.getElementById('scoreDisplay').textContent}
+
+1. REDE CICLOVIÁRIA & SINALIZAÇÃO:
+- Trechos mapeados/projetados: ${appState.ciclovias.length} (${totalKm} km totais)
+- Bairros integrados: ${conectados || 'Em mapeamento'}
+- Semáforos e placas instalados: ${appState.sinalizacoes.length} dispositivos
+
+2. INTEGRAÇÃO INTERMODAL:
+- Pontos de ônibus, táxi e embarque App mapeados: ${appState.intermodais.length} hubs
+${appState.intermodais.map(i => `  * ${i.nome}`).join('\n')}
+
+3. LOGÍSTICA DE ENTREGAS (BIKE & CICLOMOTOR ELÉTRICO):
+- Última simulação: ${document.getElementById('resDistancia').textContent} | Tempo: ${document.getElementById('resTempo').textContent} | Frete: ${document.getElementById('resPreco').textContent}
+
+4. POLOS GASTRONÔMICOS INTEGRADOS À FROTA ELÉTRICA:
+- Total de estabelecimentos mapeados: ${appState.gastronomia.length}
+${appState.gastronomia.map(f => `  * ${f.nome} (${f.categoria} - ${f.embalagem})`).join('\n')}`;
+
+      document.getElementById('exportSummaryContent').textContent = report;
+      document.getElementById('exportModal').classList.remove('hidden');
+    }
+
+    function closeExportModal() {
+      document.getElementById('exportModal').classList.add('hidden');
+    }
+
+    function copyReportText() {
+      const text = document.getElementById('exportSummaryContent').textContent;
+      const textarea = document.createElement('textarea');
+      textarea.value = text;
+      document.body.appendChild(textarea);
+      textarea.select();
+      document.execCommand('copy');
+      document.body.removeChild(textarea);
+      showToast('Relatório copiado para a área de transferência!');
+    }
+
+    function resetDemoData() {
+      location.reload();
+    }
+
+    // Inicializar renderização ao carregar
+    window.onload = function() {
+      renderAllMapLayers();
+      calcularRotaEntrega();
+    };
+  </script>
+</body>
+</html>
